@@ -35,8 +35,8 @@ def get_exe_version(filepath):
                 k, v = line.split("=", 1)
                 vals[k.strip()] = v.strip()
         if "MAJOR" in vals and "BUILD" in vals:
-            return f"{vals.get('MAJOR','159')}.{vals.get('MINOR','0')}.{vals.get('BUILD','8133')}.{vals.get('PATCH','1')}"
-    return "159.0.8133.1"
+            return f"{vals.get('MAJOR','160')}.{vals.get('MINOR','0')}.{vals.get('BUILD','8155')}.{vals.get('PATCH','1')}"
+    return "160.0.8155.1"
 
 def parse_version_tuple(v_str):
     try:

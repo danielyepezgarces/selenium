@@ -152,12 +152,25 @@ git checkout -b selenium-158
   2. Run `powershell -ExecutionPolicy Bypass -File C:\thorium\create_shortcuts.ps1`.
   3. Launch Selenium from the shortcut and re-pin it.
 
-### 3. Tabs Do Not Scroll or Missing Scroll Buttons
-* **Cause**: `kTabStripUnification` disabled in upstream Chromium.
-* **Fix**: Ensure `src/chrome/browser/ui/tabs/features.cc` has:
-  ```cpp
-  BASE_FEATURE(kTabStripUnification, base::FEATURE_ENABLED_BY_DEFAULT);
-  ```
+### 3. Tabs Do Not Scroll, Missing Scroll Buttons, or Pinned Favicons Disappear
+* **Cause**: In modern Chromium (M157+), Google eliminated horizontal scrolling from the legacy tab strip (`HorizontalTabStripRegionViewOld`), moving all scrolling logic, mouse-wheel handlers, and `<` / `>` scroll buttons to `HorizontalTabStripRegionViewNew` / `TabStripView`, gated behind `tabs::kTabStripUnification`.
+  Furthermore, when `kTabStripUnification` was previously enabled, pinned tab favicons were hidden because `tab_view_horizontal_layout.cc` checked `width < GetMinimumInactiveWidth()` (120 DIP) without checking if the tab was pinned (~56 DIP). Disabling unification avoided the pinned tab bug but permanently disabled tab scrolling.
+* **Fix**:
+  1. Ensure `src/chrome/browser/ui/tabs/features.cc` enables unification:
+     ```cpp
+     BASE_FEATURE(kTabStripUnification, base::FEATURE_ENABLED_BY_DEFAULT);
+     ```
+  2. In `src/chrome/browser/ui/views/tabs/common/tab_view_horizontal_layout.cc`, check for pinned state before comparing against minimum inactive width:
+     ```cpp
+     const int min_width =
+         TabView().data().pinned
+             ? TabView().tab_styling()->tab_style()->GetPinnedWidth(TabView().split())
+             : TabView().tab_styling()->tab_style()->GetMinimumInactiveWidth();
+     if (width < min_width) {
+       return icon_visibilities;
+     }
+     ```
+  3. Keep `tab_view_horizontal_layout.cc`, `tab_view.cc`, and `tab_view_vertical_layout.cc` tracked in `C:\thorium\src\chrome\browser\ui\views\tabs\common\` so `setup.py` and `sync_src_to_thorium.py` never lose them during version upgrades.
 
 ### 4. Omnibox Favicon Appears Oversized on Internal Pages
 * **Cause**: 32 DIP icon rendered in a 16 DIP container.
