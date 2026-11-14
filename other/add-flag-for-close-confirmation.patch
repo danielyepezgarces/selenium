@@ -27,7 +27,7 @@ index fd25e44754e13..993bbf39d6011 100644
  #include "base/functional/bind.h"
  #include "base/location.h"
  #include "base/task/single_thread_task_runner.h"
-@@ -48,6 +50,10 @@
+@@ -48,6 +50,13 @@
  #include "content/public/browser/render_view_host.h"
  #include "content/public/browser/web_contents.h"
  #include "extensions/buildflags/buildflags.h"

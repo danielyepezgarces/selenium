@@ -2,9 +2,9 @@ diff --git a/chrome/app/chromium_strings.grd b/chrome/app/chromium_strings.grd
 index ec554cfceb6a9..87c6d8272faeb 100644
 --- a/chrome/app/chromium_strings.grd
 +++ b/chrome/app/chromium_strings.grd
-@@ -734,6 +734,21 @@ Chromium is unable to recover your settings.
+@@ -739,6 +739,21 @@
          <message name="IDS_INSTALL_OS_NOT_SUPPORTED" desc="Error displayed if OS is not supported">
-           Chromium requires Windows 10 or higher.
+           Chromium requires Windows 10 version 1809 or higher.
          </message>
 +        <message name="IDS_INSTALL_CPU_NOT_SUPPORTED" desc="Error displayed when the processor lacks features required by this build.">
 +          This processor is not supported by this version of <ph name="PRODUCT_NAME">$1<ex>Thorium</ex></ph>.
@@ -278,7 +278,7 @@ index 037b80488cf24..4e0e1b71ee947 100644
  # Use of this source code is governed by a BSD-style license that can be
  # found in the LICENSE file.
  
-@@ -6,8 +6,10 @@
+@@ -6,8 +6,11 @@
  #
  # Chrome Application dir entries, sorted alphabetically.
  #
@@ -1552,8 +1552,9 @@ index 8967d1094ffe3..2ab7358f5124c 100644
      public_deps = [
        "//base",
        "//chrome/installer/util:with_rc_strings",
-@@ -113,6 +120,7 @@ if (is_win) {
+@@ -118,6 +125,7 @@ if (is_win) {
        "//chrome/common:version_header",
+       "//chrome/common/child_module",
        "//chrome/install_static:buildflags",
        "//chrome/install_static:install_static_util",
 +      "//chrome/installer/util:thorium_cpu_features",

@@ -1,30 +1,117 @@
-diff --git a/chrome/browser/ui/startup/google_api_keys_infobar_delegate.cc b/chrome/browser/ui/startup/google_api_keys_infobar_delegate.cc
-index 78ba37b940137..0733416f0981c 100644
---- a/chrome/browser/ui/startup/google_api_keys_infobar_delegate.cc
-+++ b/chrome/browser/ui/startup/google_api_keys_infobar_delegate.cc
-@@ -1,26 +1,17 @@
--// Copyright 2013 The Chromium Authors
+diff --git a/chrome/BUILD.gn b/chrome/BUILD.gn
+index 13a94ce56f90f..c8289ffb74a49 100644
+--- a/chrome/BUILD.gn
++++ b/chrome/BUILD.gn
+@@ -1202,7 +1202,7 @@ if (is_win) {
+   if (bundle_widevine_cdm) {
+     bundle_data("widevine_cdm_library_binaries") {
+       sources = [ "$root_out_dir/$widevine_cdm_path/libwidevinecdm.dylib" ]
+-      if (enable_widevine_cdm_host_verification) {
++      if (bundle_widevine_cdm_signature) {
+         sources +=
+             [ "$root_out_dir/$widevine_cdm_path/libwidevinecdm.dylib.sig" ]
+       }
+diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
+index c0c4974868359..62339002669a0 100644
+--- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
++++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
+@@ -1,4 +1,4 @@
+-// Copyright 2015 The Chromium Authors
 +// Copyright 2026 The Chromium Authors and Alex313031
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
- #include "chrome/browser/ui/startup/google_api_keys_infobar_delegate.h"
+@@ -66,7 +66,7 @@ public abstract class ChromeFeatureList {
+      *     instead.
+      */
+     public static String getFieldTrialParamByFeature(String featureName, String paramName) {
+-        return ChromeFeatureMap.getInstance().getFieldTrialParamByFeature(featureName, paramName);
++        return "";
+     }
  
--#include <memory>
--
--#include "chrome/browser/infobars/confirm_infobar_creator.h"
- #include "chrome/grit/branded_strings.h"
--#include "components/infobars/content/content_infobar_manager.h"
--#include "components/infobars/core/infobar.h"
- #include "components/strings/grit/components_strings.h"
- #include "google_apis/google_api_keys.h"
- #include "ui/base/l10n/l10n_util.h"
+     /**
+@@ -81,8 +81,7 @@ public abstract class ChromeFeatureList {
+      */
+     public static boolean getFieldTrialParamByFeatureAsBoolean(
+             String featureName, String paramName, boolean defaultValue) {
+-        return ChromeFeatureMap.getInstance()
+-                .getFieldTrialParamByFeatureAsBoolean(featureName, paramName, defaultValue);
++        return defaultValue;
+     }
+ 
+     /**
+@@ -110,8 +109,7 @@ public abstract class ChromeFeatureList {
+      */
+     public static int getFieldTrialParamByFeatureAsInt(
+             String featureName, String paramName, int defaultValue) {
+-        return ChromeFeatureMap.getInstance()
+-                .getFieldTrialParamByFeatureAsInt(featureName, paramName, defaultValue);
++        return defaultValue;
+     }
+ 
+     /**
+@@ -138,8 +136,7 @@ public abstract class ChromeFeatureList {
+      */
+     public static double getFieldTrialParamByFeatureAsDouble(
+             String featureName, String paramName, double defaultValue) {
+-        return ChromeFeatureMap.getInstance()
+-                .getFieldTrialParamByFeatureAsDouble(featureName, paramName, defaultValue);
++        return defaultValue;
+     }
+ 
+     /**
+diff --git a/chrome/browser/ui/browser_commands.cc b/chrome/browser/ui/browser_commands.cc
+index 99a8ccd83b4f7..23eb9cfae4124 100644
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -207,7 +207,6 @@
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/content_switches.h"
+ #include "content/public/common/url_constants.h"
+-#include "content/public/common/url_utils.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "pdf/buildflags.h"
+ #include "printing/buildflags/buildflags.h"
+@@ -906,11 +905,6 @@ int GetContentRestrictions(const BrowserWindowInterface* browser) {
+             CoreTabHelper::FromWebContents(current_tab)) {
+       content_restrictions = core_tab_helper->content_restrictions();
+     }
+-    NavigationEntry* last_committed_entry =
+-        current_tab->GetController().GetLastCommittedEntry();
+-    if (!content::IsSavableURL(last_committed_entry->GetURL())) {
+-      content_restrictions |= CONTENT_RESTRICTION_SAVE;
+-    }
+   }
+   return content_restrictions;
+ }
+@@ -2437,8 +2431,7 @@ bool CanSavePage(const BrowserWindowInterface* browser) {
+       policy::DownloadRestriction::ALL_FILES) {
+     return false;
+   }
+-  return (browser->GetType() != BrowserWindowInterface::Type::TYPE_DEVTOOLS) &&
+-         !(GetContentRestrictions(browser) & CONTENT_RESTRICTION_SAVE);
++  return true;
+ }
+ 
+ void Print(BrowserWindowInterface* browser) {
+diff --git a/chrome/browser/ui/startup/google_api_keys_infobar_delegate.cc b/chrome/browser/ui/startup/google_api_keys_infobar_delegate.cc
+index d8145525f2c92..7368a89dad3bd 100644
+--- a/chrome/browser/ui/startup/google_api_keys_infobar_delegate.cc
++++ b/chrome/browser/ui/startup/google_api_keys_infobar_delegate.cc
+@@ -17,12 +17,7 @@
  
  // static
  void GoogleApiKeysInfoBarDelegate::Create(
 -    infobars::ContentInfoBarManager* infobar_manager) {
--  infobar_manager->AddInfoBar(
--      CreateConfirmInfoBar(std::unique_ptr<ConfirmInfoBarDelegate>(
+-  infobar_manager->AddInfoBar(CreateConfirmInfoBar(
+-      ConfirmInfoBarCreationAllowlist::GetPassKeyForMigration(),
+-      base::WrapUnique<ConfirmInfoBarDelegate>(
 -          new GoogleApiKeysInfoBarDelegate())));
 -}
 +    infobars::ContentInfoBarManager*) {}
@@ -32,15 +119,9 @@ index 78ba37b940137..0733416f0981c 100644
  GoogleApiKeysInfoBarDelegate::GoogleApiKeysInfoBarDelegate() = default;
  
 diff --git a/chrome/browser/ui/startup/infobar_utils.cc b/chrome/browser/ui/startup/infobar_utils.cc
-index 598e361a29886..71ab56335711c 100644
+index 94d977bdfcc44..b3c4a34ee23ac 100644
 --- a/chrome/browser/ui/startup/infobar_utils.cc
 +++ b/chrome/browser/ui/startup/infobar_utils.cc
-@@ -1,4 +1,4 @@
--// Copyright 2021 The Chromium Authors
-+// Copyright 2026 The Chromium Authors and Alex313031
- // Use of this source code is governed by a BSD-style license that can be
- // found in the LICENSE file.
- 
 @@ -250,41 +250,6 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
      ShowBadFlagsPrompt(web_contents);
    }
@@ -83,3 +164,803 @@ index 598e361a29886..71ab56335711c 100644
    MaybeShowOSCryptAsyncAvailabilityInfoBar(browser);
  
  #if BUILDFLAG(IS_WIN)
+diff --git a/components/BUILD.gn b/components/BUILD.gn
+index 022ce42391f17..7430af280499e 100644
+--- a/components/BUILD.gn
++++ b/components/BUILD.gn
+@@ -1,4 +1,4 @@
+-# Copyright 2014 The Chromium Authors
++# Copyright 2026 The Chromium Authors and Alex313031
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+@@ -1243,8 +1243,8 @@ if (use_blink) {
+     ]
+ 
+     if (is_mac) {
+-      data_deps += [ "//content/shell:content_shell" ]
+-      data += [ "$root_out_dir/Content Shell.app/" ]
++      data_deps += [ "//content/shell:thorium_shell" ]
++      data += [ "$root_out_dir/Thorium Shell.app/" ]
+     }
+ 
+     if (toolkit_views && !is_mac && !is_castos) {
+diff --git a/components/offline_pages/core/offline_page_model.cc b/components/offline_pages/core/offline_page_model.cc
+index cbeac3f80bd8b..55a2b4bbacbf2 100644
+--- a/components/offline_pages/core/offline_page_model.cc
++++ b/components/offline_pages/core/offline_page_model.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2016 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -21,7 +21,7 @@ OfflinePageModel::SavePageParams::~SavePageParams() = default;
+ 
+ // static
+ bool OfflinePageModel::CanSaveURL(const GURL& url) {
+-  return url.is_valid() && url.SchemeIsHTTPOrHTTPS();
++  return url.is_valid();
+ }
+ 
+ OfflinePageModel::OfflinePageModel() = default;
+diff --git a/components/variations/service/variations_service.cc b/components/variations/service/variations_service.cc
+index 47ba812883876..8e3751ac37282 100644
+--- a/components/variations/service/variations_service.cc
++++ b/components/variations/service/variations_service.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -290,22 +290,7 @@ bool GetInstanceManipulations(const net::HttpResponseHeaders* headers,
+ // Variations seed fetching is only enabled in official Chrome builds, if a URL
+ // is specified on the command line, and for testing.
+ bool IsFetchingEnabled() {
+-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+-          switches::kDisableVariationsSeedFetch)) {
+-    return false;
+-  }
+-#else
+-  if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
+-          switches::kVariationsServerURL) &&
+-      !g_should_fetch_for_testing) {
+-    DVLOG(1)
+-        << "Not performing repeated fetching in unofficial build without --"
+-        << switches::kVariationsServerURL << " specified.";
+-    return false;
+-  }
+-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+-  return true;
++  return false;
+ }
+ 
+ // Returns the already downloaded first run seed, and clear the seed from the
+diff --git a/content/common/url_schemes.cc b/content/common/url_schemes.cc
+index c72490fdf9f58..072f185a1341b 100644
+--- a/content/common/url_schemes.cc
++++ b/content/common/url_schemes.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -25,13 +25,22 @@ namespace {
+ bool g_registered_url_schemes = false;
+ 
+ const char* const kDefaultSavableSchemes[] = {
++  url::kAboutScheme,
++  url::kBlobScheme,
++  url::kContentScheme,
+   url::kHttpScheme,
+   url::kHttpsScheme,
+   url::kFileScheme,
+   url::kFileSystemScheme,
++  url::kFtpScheme,
+   kChromeDevToolsScheme,
+   kChromeUIScheme,
+-  url::kDataScheme
++  url::kDataScheme,
++  url::kJavaScriptScheme,
++  url::kMailToScheme,
++  url::kWsScheme,
++  url::kWssScheme,
++  kViewSourceScheme
+ };
+ 
+ // These lists are lazily initialized below and are leaked on shutdown to
+diff --git a/content/gpu/BUILD.gn b/content/gpu/BUILD.gn
+index 15aed10aab990..00c892af16b06 100644
+--- a/content/gpu/BUILD.gn
++++ b/content/gpu/BUILD.gn
+@@ -1,4 +1,4 @@
+-# Copyright 2014 The Chromium Authors
++# Copyright 2026 The Chromium Authors and Alex313031
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+@@ -6,6 +6,7 @@ import("//build/config/cast.gni")
+ import("//build/config/ui.gni")
+ import("//gpu/vulkan/features.gni")
+ import("//media/media_options.gni")
++import("//media/gpu/args.gni")
+ 
+ # See //content/BUILD.gn for how this works.
+ group("gpu") {
+@@ -130,4 +131,8 @@ target(link_target_type, "gpu_sources") {
+       !is_castos) {
+     configs += [ "//build/config/linux/dri" ]
+   }
++
++  if (is_linux && use_vaapi) {
++    public_configs = [ "//build/config/linux/libva" ]
++  }
+ }
+diff --git a/content/public/common/url_utils.cc b/content/public/common/url_utils.cc
+index 5812b103a6c12..53d6130007fe1 100644
+--- a/content/public/common/url_utils.cc
++++ b/content/public/common/url_utils.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2013 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -45,11 +45,7 @@ bool HasWebUIOrigin(const url::Origin& origin) {
+ }
+ 
+ bool IsSavableURL(const GURL& url) {
+-  for (auto& scheme : GetSavableSchemes()) {
+-    if (url.SchemeIs(scheme))
+-      return true;
+-  }
+-  return false;
++  return true;
+ }
+ 
+ bool IsURLHandledByNetworkStack(const GURL& url) {
+diff --git a/content/shell/BUILD.gn b/content/shell/BUILD.gn
+index 1afecb8edd1db..aa0d0889669a3 100644
+--- a/content/shell/BUILD.gn
++++ b/content/shell/BUILD.gn
+@@ -1,4 +1,4 @@
+-# Copyright 2014 The Chromium Authors
++# Copyright 2026 The Chromium Authors and Alex313031
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+@@ -46,8 +46,8 @@ if (is_android) {
+ shell_use_toolkit_views = toolkit_views && !is_castos
+ 
+ declare_args() {
+-  content_shell_product_name = "Content Shell"
+-  content_shell_version = "999.77.34.5"
++  content_shell_product_name = "Thorium Shell"
++  content_shell_version = "999.7.3434.555"
+   content_shell_major_version = "999"
+ }
+ 
+@@ -616,7 +616,7 @@ repack("pak") {
+ }
+ 
+ if (is_android) {
+-  group("content_shell") {
++  group("thorium_shell") {
+     testonly = true
+     deps = [ "//content/shell/android:content_shell_apk" ]
+   }
+@@ -631,7 +631,7 @@ if (is_android) {
+     ]
+   }
+ 
+-  mac_app_bundle("content_shell") {
++  mac_app_bundle("thorium_shell") {
+     testonly = true
+     output_name = content_shell_product_name
+     sources = [ "app/shell_main_mac.cc" ]
+@@ -752,7 +752,7 @@ if (is_android) {
+     }
+   }
+ } else {
+-  executable("content_shell") {
++  executable("thorium_shell") {
+     testonly = true
+ 
+     sources = [ "app/shell_main.cc" ]
+@@ -814,7 +814,7 @@ if (is_android) {
+     fuchsia_component("content_shell_component") {
+       testonly = true
+       manifest = "fuchsia/content_shell.cml"
+-      data_deps = [ ":content_shell" ]
++      data_deps = [ ":thorium_shell" ]
+       visibility = [ ":*" ]
+     }
+ 
+@@ -1112,7 +1112,7 @@ if (is_android) {
+       "//content/test/data/media/",
+     ]
+     data_deps = [
+-      ":content_shell",
++      ":thorium_shell",
+       "//build/android:devil_chromium_py",
+       "//build/android:test_runner_py",
+       "//testing:test_scripts_shared",
+@@ -1124,7 +1124,7 @@ if (is_android) {
+ group("content_shell_crash_test") {
+   testonly = true
+   data_deps = [
+-    ":content_shell",
++    ":thorium_shell",
+     "//testing:test_scripts_shared",
+     "//third_party/angle:includes",
+   ]
+diff --git a/content/shell/android/BUILD.gn b/content/shell/android/BUILD.gn
+index 534a5a5fb79cf..dc4c43c3625f9 100644
+--- a/content/shell/android/BUILD.gn
++++ b/content/shell/android/BUILD.gn
+@@ -1,4 +1,4 @@
+-# Copyright 2014 The Chromium Authors
++# Copyright 2026 The Chromium Authors and Alex313031
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+@@ -215,9 +215,14 @@ template("content_shell_apk_tmpl") {
+   }
+ }
+ 
++_thorium_apk_arch = current_cpu
++if (current_cpu == "arm") {
++  _thorium_apk_arch = "arm32"
++}
++
+ content_shell_apk_tmpl("content_shell_apk") {
+   target_type = "android_apk"
+-  apk_name = "ContentShell"
++  apk_name = "Thorium_Shell_" + _thorium_apk_arch
+   android_manifest = content_shell_manifest
+   android_manifest_dep = ":content_shell_manifest"
+   shared_libraries = [ ":libcontent_shell_content_view" ]
+@@ -227,7 +232,7 @@ content_shell_apk_tmpl("content_shell_apk") {
+ 
+ content_shell_apk_tmpl("content_shell_test_apk") {
+   target_type = "instrumentation_test_apk"
+-  apk_name = "ContentShellTest"
++  apk_name = "Thorium_Shell_Test"
+   android_manifest = content_shell_test_manifest
+   android_manifest_dep = ":content_shell_test_manifest"
+   shared_libraries = [ ":libcontent_native_test" ]
+diff --git a/content/shell/android/shell_apk/AndroidManifest.xml.jinja2 b/content/shell/android/shell_apk/AndroidManifest.xml.jinja2
+index e70918216c8dd..7eb1f1dd3099f 100644
+--- a/content/shell/android/shell_apk/AndroidManifest.xml.jinja2
++++ b/content/shell/android/shell_apk/AndroidManifest.xml.jinja2
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ 
+ <!--
+-Copyright 2012 The Chromium Authors
++Copyright 2026 The Chromium Authors and Alex313031
+ Use of this source code is governed by a BSD-style license that can be
+ found in the LICENSE file.
+ -->
+@@ -30,7 +30,7 @@ found in the LICENSE file.
+             android:icon="@mipmap/app_icon"
+             android:zygotePreloadName="org.chromium.content_public.app.ZygotePreload"
+             android:zygotePreloadNativeLib="lib{{ library_name }}.so"
+-            android:label="{% block application_label %}Content Shell{% endblock %}">
++            android:label="{% block application_label %}Thorium Shell{% endblock %}">
+         <activity android:name="org.chromium.content_shell_apk.ContentShellActivity"
+                   android:launchMode="singleTask"
+                   android:theme="@android:style/Theme.Holo.Light.NoActionBar"
+diff --git a/content/shell/app/shell.rc b/content/shell/app/shell.rc
+index 0837469134df6..6cf1319b88bfc 100644
+--- a/content/shell/app/shell.rc
++++ b/content/shell/app/shell.rc
+@@ -43,7 +43,8 @@ END
+ 
+ // Icon with lowest ID value placed first to ensure application icon
+ // remains consistent on all systems.
+-IDR_MAINFRAME ICON "content_shell.ico"
++// IDI_THORIUM_SHELL ICON "thorium_shell.ico"
++IDR_MAINFRAME ICON "thorium_shell.ico"
+ 
+ #ifdef APSTUDIO_INVOKED
+ /////////////////////////////////////////////////////////////////////////////
+diff --git a/content/shell/app/shell_main_delegate.cc b/content/shell/app/shell_main_delegate.cc
+index b4c91f75d6d16..17592a096b617 100644
+--- a/content/shell/app/shell_main_delegate.cc
++++ b/content/shell/app/shell_main_delegate.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -171,7 +171,7 @@ void InitLogging(const base::CommandLine& command_line) {
+ #else
+       base::PathService::Get(base::DIR_EXE, &log_filename);
+ #endif
+-      log_filename = log_filename.AppendASCII("content_shell.log");
++      log_filename = log_filename.AppendASCII("thorium_shell.log");
+     }
+   }
+ 
+diff --git a/content/shell/browser/shell_platform_delegate_views.cc b/content/shell/browser/shell_platform_delegate_views.cc
+index 0c52b54f11aaa..02b15082cd391 100644
+--- a/content/shell/browser/shell_platform_delegate_views.cc
++++ b/content/shell/browser/shell_platform_delegate_views.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2020 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -375,8 +375,8 @@ void ShellPlatformDelegate::CreatePlatformWindow(
+   params.bounds = gfx::Rect(initial_size);
+   params.delegate = delegate.release();
+ #if BUILDFLAG(IS_LINUX)
+-  params.wm_class_class = "chromium-content_shell";
+-  params.wm_class_name = params.wm_class_class;
++  params.wm_class_class = "thorium_shell";
++  params.wm_class_name = "Thorium Shell";
+ #endif  // BUILDFLAG(IS_LINUX)
+   shell_data.window_widget->Init(std::move(params));
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+diff --git a/content/test/BUILD.gn b/content/test/BUILD.gn
+index 0cdc4c3dc62c5..fc863bc87af4f 100644
+--- a/content/test/BUILD.gn
++++ b/content/test/BUILD.gn
+@@ -1,4 +1,4 @@
+-# Copyright 2014 The Chromium Authors
++# Copyright 2026 The Chromium Authors and Alex313031
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+@@ -2400,8 +2400,8 @@ test("content_browsertests") {
+       "//components/remote_cocoa/app_shim",
+       "//third_party/ocmock",
+     ]
+-    data_deps += [ "//content/shell:content_shell" ]
+-    data += [ "$root_out_dir/Content Shell.app/" ]
++    data_deps += [ "//content/shell:thorium_shell" ]
++    data += [ "$root_out_dir/Thorium Shell.app/" ]
+     frameworks = [ "ScreenCaptureKit.framework" ]
+   }
+ 
+diff --git a/google_apis/default_api_keys-inc.cc b/google_apis/default_api_keys-inc.cc
+index 613f4cfedcb4c..d741073d0b519 100644
+--- a/google_apis/default_api_keys-inc.cc
++++ b/google_apis/default_api_keys-inc.cc
+@@ -16,7 +16,7 @@
+ // Please keep this file's list of dependencies minimal.
+ 
+ #if !defined(GOOGLE_API_KEY)
+-#define GOOGLE_API_KEY google_apis::DefaultApiKeys::kUnsetApiToken
++#define GOOGLE_API_KEY google_apis::DefaultApiKeys::kThorApiKey
+ #endif
+ 
+ #if !defined(GOOGLE_METRICS_SIGNING_KEY)
+@@ -31,46 +31,46 @@
+ #endif  // #if BUILDFLAG(SUPPORT_CDM_SERVER_CERTIFICATE)
+ 
+ #if !defined(GOOGLE_CLIENT_ID_MAIN)
+-#define GOOGLE_CLIENT_ID_MAIN google_apis::DefaultApiKeys::kUnsetApiToken
++#define GOOGLE_CLIENT_ID_MAIN google_apis::DefaultApiKeys::kThorClientId
+ #endif
+ 
+ #if !defined(GOOGLE_CLIENT_SECRET_MAIN)
+-#define GOOGLE_CLIENT_SECRET_MAIN google_apis::DefaultApiKeys::kUnsetApiToken
++#define GOOGLE_CLIENT_SECRET_MAIN google_apis::DefaultApiKeys::kThorClientSecret
+ #endif
+ 
+ #if !defined(GOOGLE_CLIENT_ID_REMOTING)
+-#define GOOGLE_CLIENT_ID_REMOTING google_apis::DefaultApiKeys::kUnsetApiToken
++#define GOOGLE_CLIENT_ID_REMOTING google_apis::DefaultApiKeys::kThorClientIdRemoting
+ #endif
+ 
+ #if !defined(GOOGLE_CLIENT_SECRET_REMOTING)
+ #define GOOGLE_CLIENT_SECRET_REMOTING \
+-  google_apis::DefaultApiKeys::kUnsetApiToken
++  google_apis::DefaultApiKeys::kThorClientSecretRemoting
+ #endif
+ 
+ #if !defined(GOOGLE_CLIENT_ID_REMOTING_HOST)
+ #define GOOGLE_CLIENT_ID_REMOTING_HOST \
+-  google_apis::DefaultApiKeys::kUnsetApiToken
++  google_apis::DefaultApiKeys::kThorClientIdRemoting
+ #endif
+ 
+ #if !defined(GOOGLE_CLIENT_SECRET_REMOTING_HOST)
+ #define GOOGLE_CLIENT_SECRET_REMOTING_HOST \
+-  google_apis::DefaultApiKeys::kUnsetApiToken
++  google_apis::DefaultApiKeys::kThorClientSecretRemoting
+ #endif
+ 
+ #if BUILDFLAG(IS_ANDROID)
+ #if !defined(GOOGLE_API_KEY_ANDROID_NON_STABLE)
+ #define GOOGLE_API_KEY_ANDROID_NON_STABLE \
+-  google_apis::DefaultApiKeys::kUnsetApiToken
++  google_apis::DefaultApiKeys::kThorApiKey
+ #endif
+ #endif
+ 
+ #if !defined(GOOGLE_API_KEY_REMOTING)
+-#define GOOGLE_API_KEY_REMOTING google_apis::DefaultApiKeys::kUnsetApiToken
++#define GOOGLE_API_KEY_REMOTING google_apis::DefaultApiKeys::kThorApiKeyRemoting
+ #endif
+ 
+ // API key for the Speech On-Device API (SODA).
+ #if !defined(GOOGLE_API_KEY_SODA)
+-#define GOOGLE_API_KEY_SODA google_apis::DefaultApiKeys::kUnsetApiToken
++#define GOOGLE_API_KEY_SODA google_apis::DefaultApiKeys::kThorApiKeySoda
+ #endif
+ 
+ // API key for the Translate Private API.
+@@ -126,10 +126,10 @@
+ // IDs and secrets above that have not been set (and only those; they
+ // will not override already-set values).
+ #if !defined(GOOGLE_DEFAULT_CLIENT_ID)
+-#define GOOGLE_DEFAULT_CLIENT_ID ""
++#define GOOGLE_DEFAULT_CLIENT_ID google_apis::DefaultApiKeys::kThorClientId
+ #endif
+ #if !defined(GOOGLE_DEFAULT_CLIENT_SECRET)
+-#define GOOGLE_DEFAULT_CLIENT_SECRET ""
++#define GOOGLE_DEFAULT_CLIENT_SECRET google_apis::DefaultApiKeys::kThorClientSecret
+ #endif
+ 
+ constexpr ::google_apis::DefaultApiKeys GetDefaultApiKeysFromDefinedValues() {
+diff --git a/google_apis/default_api_keys.h b/google_apis/default_api_keys.h
+index 42f0775345ffe..3ff8ceef1e27a 100644
+--- a/google_apis/default_api_keys.h
++++ b/google_apis/default_api_keys.h
+@@ -18,6 +18,15 @@ struct DefaultApiKeys {
+   // various unit tests than leaving the token empty.
+   static constexpr char kUnsetApiToken[] = "dummytoken";
+ 
++  // Thorium default API keys.
++  static constexpr char kThorApiKey[] = "AIzaSyBOti4mM-6x9WDnZIjIeyEU21OpBXqWBgw";
++  static constexpr char kThorClientId[] = "77185425430.apps.googleusercontent.com";
++  static constexpr char kThorClientSecret[] = "OTJgUOQcT7lO7GsGZq2G4IlT";
++  static constexpr char kThorApiKeyRemoting[] = "AIzaSyBOti4mM-6x9WDnZIjIeyEU21OpBXqWBgw";
++  static constexpr char kThorClientIdRemoting[] = "440925447803-avn2sj1kc099s0r7v62je5s339mu0am1.apps.googleusercontent.com";
++  static constexpr char kThorClientSecretRemoting[] = "Bgur6DFiOMM1h8x-AQpuTQlK";
++  static constexpr char kThorApiKeySoda[] = "ce04d119-129f-404e-b4fe-6b913fffb6cb";
++
+   bool allow_unset_values;
+   bool allow_override_via_environment;
+   bool is_using_google_chrome_keys;
+diff --git a/media/base/media_switches.cc b/media/base/media_switches.cc
+index 7fefbc629403e..70ab8f0937ff3 100644
+--- a/media/base/media_switches.cc
++++ b/media/base/media_switches.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -414,6 +414,7 @@ BASE_FEATURE(kAutoPictureInPictureSurveys, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kAutoplayBypassForMicCamera, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // Whether we should show a setting to disable autoplay policy.
++// TODO: Alex313031 Possibly re-disable? Causes Profile picker crash
+ BASE_FEATURE(kAutoplayDisableSettings, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ // Enables the Enterprise Autoplay policies (AutoplayAllowed and
+@@ -553,7 +554,7 @@ BASE_FEATURE(kDocumentPictureInPictureReparenting,
+ BASE_FEATURE(kEnableRtcpReporting, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // Enables user control over muting tab audio from the tab strip.
+-BASE_FEATURE(kEnableTabMuting, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kEnableTabMuting, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // Enables tracking the occlusion of HW secure encrypted video elements.
+ // The HW secure check is OS agnostic, but this switch is currently only
+@@ -1204,7 +1205,7 @@ BASE_FEATURE(kOpenH264SoftwareEncoder, base::FEATURE_ENABLED_BY_DEFAULT);
+ // Otherwise, this feature has no effect and neither encrypted nor clear Dolby
+ // Vision is allowed.
+ BASE_FEATURE(kAllowClearDolbyVisionInMseWhenPlatformEncryptedDvEnabled,
+-             base::FEATURE_DISABLED_BY_DEFAULT);
++             base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // When ENABLE_PLATFORM_ENCRYPTED_DOLBY_VISION is enabled at build time, allow
+ // the support of encrypted Dolby Vision. Have no effect when
+@@ -1213,7 +1214,7 @@ BASE_FEATURE(kPlatformEncryptedDolbyVision,
+ #if BUILDFLAG(IS_WIN)
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+-             base::FEATURE_DISABLED_BY_DEFAULT
++             base::FEATURE_ENABLED_BY_DEFAULT
+ #endif
+ );
+ 
+@@ -1786,7 +1787,9 @@ std::string GetEffectiveAutoplayPolicy(const base::CommandLine& command_line) {
+     return command_line.GetSwitchValueASCII(switches::kAutoplayPolicy);
+   }
+ 
+-  if (base::FeatureList::IsEnabled(media::kUnifiedAutoplay)) {
++  if (command_line.HasSwitch("no-autoplay")) {
++    return switches::autoplay::kUserGestureRequiredPolicy;
++  } else if (base::FeatureList::IsEnabled(media::kUnifiedAutoplay)) {
+     return switches::autoplay::kDocumentUserActivationRequiredPolicy;
+   }
+ 
+diff --git a/media/base/supported_types.cc b/media/base/supported_types.cc
+index 91338b1bc3b83..b983501727c33 100644
+--- a/media/base/supported_types.cc
++++ b/media/base/supported_types.cc
+@@ -332,7 +332,9 @@ bool IsDecoderDolbyVisionProfileSupported(const VideoType& type) {
+ 
+ bool IsDecoderDolbyAc3Eac3Supported(const AudioType& type) {
+ #if BUILDFLAG(ENABLE_PLATFORM_AC3_EAC3_AUDIO)
+-#if BUILDFLAG(ENABLE_MOJO_AUDIO_DECODER) && \
++#if BUILDFLAG(ENABLE_FFMPEG)
++  return true;
++#elif BUILDFLAG(ENABLE_MOJO_AUDIO_DECODER) && \
+     (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
+   return GetSupplementalDecoderAudioTypeCache()->IsProfileSupported(type);
+ #else
+@@ -477,9 +479,10 @@ bool IsDefaultDecoderSupportedVideoType(const VideoType& type) {
+       return IsDecoderHevcProfileSupported(type);
+     case VideoCodec::kDolbyVision:
+       return IsDecoderDolbyVisionProfileSupported(type);
++    case VideoCodec::kMPEG2:
++      return true;
+     case VideoCodec::kUnknown:
+     case VideoCodec::kVC1:
+-    case VideoCodec::kMPEG2:
+     case VideoCodec::kMPEG4:
+       return false;
+   }
+diff --git a/media/ffmpeg/ffmpeg_common.cc b/media/ffmpeg/ffmpeg_common.cc
+index 9634b98ac55ff..9d2e5a06c6f4d 100644
+--- a/media/ffmpeg/ffmpeg_common.cc
++++ b/media/ffmpeg/ffmpeg_common.cc
+@@ -179,6 +179,12 @@ AVCodecID AudioCodecToCodecID(AudioCodec audio_codec,
+   switch (audio_codec) {
+     case AudioCodec::kAAC:
+       return AV_CODEC_ID_AAC;
++#if BUILDFLAG(ENABLE_PLATFORM_AC3_EAC3_AUDIO)
++    case AudioCodec::kAC3:
++      return AV_CODEC_ID_AC3;
++    case AudioCodec::kEAC3:
++      return AV_CODEC_ID_EAC3;
++#endif
+     case AudioCodec::kALAC:
+       return AV_CODEC_ID_ALAC;
+     case AudioCodec::kMP3:
+@@ -1124,7 +1130,7 @@ int32_t HashCodecName(const char* codec_name) {
+ 
+ const char* GetAllowedAudioDecoders() {
+ #if BUILDFLAG(USE_PROPRIETARY_CODECS)
+-#define EXTRA_CODECS ",aac"
++#define EXTRA_CODECS ",aac,ac3,eac3"
+ #else
+ #define EXTRA_CODECS
+ #endif
+diff --git a/media/filters/ffmpeg_glue.cc b/media/filters/ffmpeg_glue.cc
+index a8fb5de0b5a99..dc3b65dc5727a 100644
+--- a/media/filters/ffmpeg_glue.cc
++++ b/media/filters/ffmpeg_glue.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors, Alex313031, and RobRich999
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -88,7 +88,7 @@ FFmpegGlue::FFmpegGlue(FFmpegURLProtocol* protocol) {
+   static constexpr const char* kAllowedDemuxers =
+       "ogg,matroska,wav,flac,mp3,mov"
+ #if BUILDFLAG(USE_PROPRIETARY_CODECS)
+-      ",aac"
++      ",aac,ac3,eac3"
+ #endif
+       ;
+ 
+diff --git a/media/webrtc/webrtc_features.cc b/media/webrtc/webrtc_features.cc
+index 5d5fbceae19aa..d17e8adcabe8e 100644
+--- a/media/webrtc/webrtc_features.cc
++++ b/media/webrtc/webrtc_features.cc
+@@ -58,12 +58,12 @@ BASE_FEATURE(kWebRtcAllowH265Receive, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // When enabled, allows H.265 L1T2 to be used for sending WebRTC streams, if the
+ // accelerator reports support of encoding in L1T2.
+-BASE_FEATURE(kWebRtcH265L1T2, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kWebRtcH265L1T2, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // When enabled, allows H.265 L1T3 to be used for sending WebRTC streams, if the
+ // accelerator reports support of encoding in L1T3. If this is enabled, L1T2 is
+ // also implied to be enabled.
+-BASE_FEATURE(kWebRtcH265L1T3, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kWebRtcH265L1T3, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // When enabled, allows AV1 HW encoding to be used for WebRTC streams, if the
+ // platform accelerator supports encoding of AV1.
+diff --git a/third_party/blink/common/features.cc b/third_party/blink/common/features.cc
+index 83053a1bda3e2..29db6546a87aa 100644
+--- a/third_party/blink/common/features.cc
++++ b/third_party/blink/common/features.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2018 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -111,7 +111,8 @@ BASE_FEATURE_ENUM_PARAM(
+ // Exports this feature so that Rust code can use it.
+ extern "C" {
+ // Block all MIDI access with the MIDI_SYSEX permission
+-BASE_FEATURE(kBlockMidiByDefault, base::FEATURE_ENABLED_BY_DEFAULT);
++// Allow MIDI for Thorium Legacy
++BASE_FEATURE(kBlockMidiByDefault, base::FEATURE_DISABLED_BY_DEFAULT);
+ }
+ 
+ BASE_FEATURE(kClipboardOnExtensionServiceWorker,
+@@ -732,7 +733,7 @@ BASE_FEATURE_PARAM(std::string,
+                    "category_prefix",
+                    "");
+ 
+-BASE_FEATURE(kFileSystemUrlNavigation, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kFileSystemUrlNavigation, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kFilteringScrollPrediction,
+ #if BUILDFLAG(IS_ANDROID)
+@@ -2187,7 +2188,7 @@ BASE_FEATURE(
+ #if BUILDFLAG(IS_ANDROID)
+     // TODO(crbug.com/351953350): Enable this feature on Android as well after
+     // confirming that this feature doesn't regress anything.
+-    base::FEATURE_DISABLED_BY_DEFAULT
++    base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+     base::FEATURE_ENABLED_BY_DEFAULT
+ #endif
+@@ -2209,7 +2210,7 @@ BASE_FEATURE_PARAM(bool,
+                    kBoostRenderProcessForLoadingPrioritizePrerendering,
+                    &kBoostRenderProcessForLoading,
+                    "prioritize_prerendering",
+-                   true);
++                   false);
+ 
+ // If true is specified, kBoostRenderProcessForLoading feature only prioritizes
+ // the renderer process that is used for prerendering. This is a part of an
+diff --git a/third_party/blink/renderer/modules/webaudio/audio_context.cc b/third_party/blink/renderer/modules/webaudio/audio_context.cc
+index bf0027a991266..3cd81ab136760 100644
+--- a/third_party/blink/renderer/modules/webaudio/audio_context.cc
++++ b/third_party/blink/renderer/modules/webaudio/audio_context.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2015 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -1528,7 +1528,13 @@ AutoplayPolicy::Type AudioContext::GetAutoplayPolicy() const {
+   LocalDOMWindow* window = GetWindow();
+   DCHECK(window);
+ 
++// When ignored, the policy is different on Android compared to Desktop.
++#if BUILDFLAG(IS_ANDROID)
+   return AutoplayPolicy::GetAutoplayPolicyForDocument(*window->document());
++#else
++  // Force no user gesture required on desktop to allow WebAudio to play.
++  return AutoplayPolicy::Type::kNoUserGestureRequired;
++#endif
+ }
+ 
+ bool AudioContext::AreAutoplayRequirementsFulfilled() const {
+diff --git a/third_party/widevine/README.chromium b/third_party/widevine/README.chromium
+index 640b7f9df12ec..693240aefa530 100644
+--- a/third_party/widevine/README.chromium
++++ b/third_party/widevine/README.chromium
+@@ -1,10 +1,11 @@
+ Name: Widevine Content Decryption Module
+ Short Name: Widevine CDM
+-URL: https://chrome-internal.googlesource.com/chrome/deps/widevine/scripts.git
+-Version: N/A
+-Revision: 6a0f9d00e79c6453d33dcccaf7c4e701e0eba4e8
++URL: https://www.widevine.com
++Version: 4.10.3050.0 (desktop; ChromeOS versions are architecture-specific)
++Date: 2026-07-12
++Revision: N/A
+ Update Mechanism: Manual
+-License: Commercial
++License: By exception only
+ License File: LICENSE
+ Security Critical: yes
+ Shipped: yes
+@@ -12,5 +13,13 @@ License Android Compatible: no
+ 
+ Description:
+ This directory contains build files for integrating Widevine CDM into Chrome.
+-No third-party files are checked in here. If you are interested in integrating
+-Widevine CDM into your product, please visit https://www.widevine.com.
++Upstream Chromium does not include prebuilt Widevine CDM payloads. Thorium
++supplies platform payloads through its source overlay when
++bundle_widevine_cdm = true. To integrate Widevine CDM into another product,
++please visit the URL above.
++
++Local Modifications:
++Desktop prebuilt payloads for bundle_widevine_cdm = true are synchronized from
++https://github.com/StaZhu/enable-chromium-hevc-hardware-decoding at commit
++a5473a7f65a3aabb419d2b63b51de3c21aedf8d2. ChromeOS payload provenance is
++documented in cdm/chromeos/README.chromium.
+diff --git a/third_party/widevine/cdm/BUILD.gn b/third_party/widevine/cdm/BUILD.gn
+index c55f6a97871c2..ff0f1678c3742 100644
+--- a/third_party/widevine/cdm/BUILD.gn
++++ b/third_party/widevine/cdm/BUILD.gn
+@@ -25,6 +25,12 @@ buildflag_header("buildflags") {
+ }
+ 
+ if (bundle_widevine_cdm) {
++  if (target_os == "linux" && target_cpu == "arm64") {
++    assert(widevine_root != ".",
++           "Bundled Linux ARM64 Widevine requires an explicit widevine_root " +
++               "containing a linux/arm64 payload.")
++  }
++
+   widevine_arch = target_cpu
+ 
+   widevine_cdm_root = "${widevine_root}/${target_os}/${widevine_arch}"
+@@ -36,6 +42,11 @@ if (bundle_widevine_cdm) {
+   ]
+ 
+   if (enable_widevine_cdm_host_verification) {
++    assert(bundle_widevine_cdm_signature,
++           "CDM host verification requires the bundled CDM signature.")
++  }
++
++  if (bundle_widevine_cdm_signature) {
+     assert(is_win || is_mac)
+     widevine_cdm_binary_files += [ "${widevine_cdm_root}/${cdm_file_name}.sig" ]
+   }
+diff --git a/third_party/widevine/cdm/widevine.gni b/third_party/widevine/cdm/widevine.gni
+index e8427c4843230..d09e8876112c7 100644
+--- a/third_party/widevine/cdm/widevine.gni
++++ b/third_party/widevine/cdm/widevine.gni
+@@ -1,4 +1,4 @@
+-# Copyright 2015 The Chromium Authors
++# Copyright 2026 The Chromium Authors and Alex313031
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+@@ -11,13 +11,12 @@ declare_args() {
+   # Google Chrome for Testing and Android. For Fuchsia, see crbug.com/1354347.
+   # Can be optionally enabled in Chromium on non-Android platforms. Please see
+   # //src/third_party/widevine/LICENSE file for details.
+-  enable_widevine = ((is_chrome_branded || is_chrome_for_testing_branded) &&
+-                     !is_fuchsia) || is_android
++  enable_widevine = !is_fuchsia
+ }
+ 
+-# Disable Widevine when running linux-chromeos.
++# Enable Widevine for ThoriumOS/Linux-ChromeOS builds.
+ if (is_chromeos && !is_chromeos_device) {
+-  enable_widevine = false
++  enable_widevine = true
+ }
+ 
+ # Widevine CDM is available as a library CDM on the following platforms and
+@@ -53,6 +52,13 @@ declare_args() {
+   widevine_root = "."
+ }
+ 
++declare_args() {
++  # Copy a prebuilt CDM signature alongside a bundled Windows or macOS CDM.
++  # This does not enable or claim Widevine host verification.
++  bundle_widevine_cdm_signature =
++      bundle_widevine_cdm && (is_win || is_mac)
++}
++
+ # Enable Widevine CDM host verification, which will sign additional binaries
+ # with Widevine certs and copy signature files as needed.
+ enable_widevine_cdm_host_verification =
+@@ -65,7 +71,7 @@ declare_args() {
+   # For developers building with "is_official_build" locally without Widevine
+   # signing certs, please manually set `ignore_missing_widevine_signing_cert`
+   # to true to suppress the error.
+-  ignore_missing_widevine_signing_cert = !is_official_build
++  ignore_missing_widevine_signing_cert = true
+ }
+ 
+ template("widevine_sign_file") {

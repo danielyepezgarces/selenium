@@ -5,10 +5,9 @@ from PIL import Image
 
 SOURCE_IMAGE_PATH = r"C:\Users\Daniel Yepez Garces\Downloads\ChatGPT Image 28 sept 2026, 06_59_51 p.m. (1).png"
 DOWNLOADS_DIR = r"C:\Users\Daniel Yepez Garces\Downloads\Selenium_Branding"
-LOGOS_DIR = r"C:\thorium\logos"
-
-SRC_ROOT = r"C:\src\chromium\src"
-THORIUM_ROOT = r"C:\thorium"
+SRC_ROOT = r"S:\src\chromium\src" if os.path.exists(r"S:\src\chromium\src") else r"C:\src\chromium\src"
+THORIUM_ROOT = r"S:\thorium" if os.path.exists(r"S:\thorium") else r"C:\thorium"
+LOGOS_DIR = os.path.join(THORIUM_ROOT, "logos")
 
 def ensure_dir(path):
     os.makedirs(path, exist_ok=True)

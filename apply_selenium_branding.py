@@ -2,7 +2,7 @@ import os
 import re
 from pathlib import Path
 
-src_root = Path(r"C:\src\chromium\src")
+src_root = Path(r"S:\src\chromium\src") if Path(r"S:\src\chromium\src").exists() else Path(r"C:\src\chromium\src")
 
 # 1. Target GRD and GRDP files
 grd_files = [
