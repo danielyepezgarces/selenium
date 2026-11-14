@@ -8,7 +8,7 @@
 namespace mini_installer {
 
 static constexpr wchar_t kVersionString[] = L"@MAJOR@.@MINOR@.@BUILD@.@PATCH@";
-static constexpr wchar_t kProductName[] = L"Selenium";
+static constexpr wchar_t kProductName[] = L"Thorium";
 
 }  // namespace mini_installer
 

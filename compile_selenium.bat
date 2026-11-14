@@ -8,10 +8,10 @@ color 0B
 set DEPOT_TOOLS_UPDATE=0
 set DEPOT_TOOLS_WIN_TOOLCHAIN=0
 set vs2022_install=C:\Program Files\Microsoft Visual Studio\2022\Community
-set THOR_DIR=C:\thorium
-set PATH=C:\src\depot_tools;C:\Program Files\Git\cmd;C:\Users\Daniel Yepez Garces\AppData\Local\Programs\Python\Python314;%PATH%
-set SRC_DIR=C:\src\chromium\src
-set OUT_DIR=C:\src\chromium\src\out\thorium
+set THOR_DIR=S:\thorium
+set PATH=C:\depot_tools;C:\Program Files\Git\cmd;C:\Users\Daniel Yepez Garces\AppData\Local\Programs\Python\Python314;%PATH%
+set SRC_DIR=S:\src\chromium\src
+set OUT_DIR=S:\src\chromium\src\out\thorium
 set CMD_MODE=0
 if not "%1"=="" set "CMD_MODE=1"
 set TARGET=

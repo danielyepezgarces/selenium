@@ -45,7 +45,7 @@ other/bookmark-default-prefs.patch
 other/bookmark-dialog-default-folder.patch
 other/increase-bookmark-open-prompt-threshold.patch
 other/thorium-browser-ui-default-prefs.patch
-other/dom-distiller-reader-mode.patch
+# other/dom-distiller-reader-mode.patch # Deprecated/removed upstream in M160
 
 # 30 - Build graph, toolchain, and platform build behavior.
 other/thorium-root-build-targets.patch
