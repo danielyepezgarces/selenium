@@ -16,17 +16,23 @@ import threading
 import subprocess
 from pathlib import Path
 
-OUT_DIR = Path(r"C:\src\chromium\src\out\thorium")
+OUT_DIR = Path(r"S:\src\chromium\src\out\thorium")
 PORT_FILE = OUT_DIR / ".siso_port"
-CACHE_FILE = Path(r"C:\thorium\.last_siso_progress.json")
+CACHE_FILE = Path(r"S:\thorium\.last_siso_progress.json")
+TASKS_DIR = Path(r"C:\Users\Daniel Yepez Garces\.gemini\antigravity-cli\brain\0b81f3a6-4813-418b-aec7-129f8916ed94\.system_generated\tasks")
 
-def is_siso_running():
+def is_compiling():
     try:
-        # Check running processes for siso or ninja
+        out = subprocess.check_output('tasklist /FI "IMAGENAME eq ninja.exe" /NH', shell=True).decode("utf-8", errors="ignore")
+        if "ninja.exe" in out.lower():
+            return True
         out = subprocess.check_output('tasklist /FI "IMAGENAME eq siso.exe" /NH', shell=True).decode("utf-8", errors="ignore")
         return "siso.exe" in out.lower()
     except Exception:
         return False
+
+def is_siso_running():
+    return is_compiling()
 
 def get_siso_port():
     if not PORT_FILE.exists():
@@ -52,14 +58,59 @@ def load_cache():
         except Exception:
             pass
     return {
-        "done": 96375,
-        "total": 96380,
-        "skipped": 96370,
+        "done": 1665,
+        "total": 9979,
+        "skipped": 49636,
         "active_steps": []
     }
 
+def fetch_ninja_progress():
+    if not TASKS_DIR.is_dir():
+        return None
+    logs = sorted(TASKS_DIR.glob("task-*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
+    import re
+    for p in logs[:5]:
+        try:
+            with open(p, "rb") as f:
+                f.seek(0, 2)
+                sz = f.tell()
+                f.seek(max(0, sz - 16384))
+                txt = f.read().decode("utf-8", errors="ignore")
+                matches = re.findall(r'\[(\d+)/(\d+)\]\s+([^\r\n]+)', txt)
+                if matches:
+                    last_done, last_total, last_desc = matches[-1]
+                    active_steps = []
+                    for d, t, desc in reversed(matches[-8:]):
+                        active_steps.append({
+                            "ID": f"[{d}/{t}]",
+                            "Desc": desc.strip(),
+                            "Phase": "local",
+                            "Dur": ""
+                        })
+                    done_int = int(last_done)
+                    total_int = int(last_total)
+                    skipped_count = 59615 - total_int
+                    running = is_compiling()
+                    return {
+                        "done": done_int,
+                        "total": total_int,
+                        "skipped": skipped_count,
+                        "active_steps": active_steps,
+                        "is_running": running,
+                        "completed": done_int >= total_int
+                    }
+        except Exception:
+            continue
+    return None
+
 def fetch_progress():
-    running = is_siso_running()
+    running = is_compiling()
+
+    ninja_data = fetch_ninja_progress()
+    if ninja_data and ninja_data.get("total"):
+        save_cache(ninja_data)
+        return ninja_data
+
     port = get_siso_port()
     data = None
     if port:
@@ -78,7 +129,7 @@ def fetch_progress():
 
     cached = load_cache()
     cached["is_running"] = running
-    cached["waiting"] = True
+    cached["waiting"] = not running
     return cached
 
 def format_eta(seconds):
@@ -117,7 +168,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Selenium 159 - Monitor de Compilación</title>
+    <title>Selenium 160 - Monitor de Compilación</title>
     <link rel="icon" href="https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/app/theme/chromium/product_logo_32.png?format=ICON">
     <style>
         :root {
@@ -310,7 +361,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <div class="container">
         <div class="header">
             <div class="title">
-                Selenium Browser (M159.0.8133.1)
+                Selenium Browser (M160.0.8162.1)
                 <span class="badge">AVX2 + Helium</span>
             </div>
             <div class="status-badge">
@@ -522,7 +573,9 @@ def run_console_dashboard():
         time.sleep(2)
 
 def start_web_server(port=8080):
-    server = socketserver.TCPServer(("127.0.0.1", port), DashboardHandler)
+    class ReusableTCPServer(socketserver.TCPServer):
+        allow_reuse_address = True
+    server = ReusableTCPServer(("0.0.0.0", port), DashboardHandler)
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     return port
