@@ -18,7 +18,7 @@ from chromium_sync import CheckoutError, prepare_dependencies, prepare_git_check
 
 
 EXIT_FAILURE = 111
-THORIUM_VERSION = "160.0.8155.1"
+THORIUM_VERSION = "160.0.8162.1"
 
 
 class VersionError(RuntimeError):

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-BUILD_OUT = Path(r"C:\src\chromium\src\out\thorium")
+BUILD_OUT = Path(r"S:\src\chromium\src\out\thorium") if Path(r"S:\src\chromium\src\out\thorium").exists() else Path(r"C:\src\chromium\src\out\thorium")
 DIST_DIR = BASE_DIR / "server_release"
 
 # URL base para el servidor de actualizaciones y descargas
@@ -35,8 +35,8 @@ def get_exe_version(filepath):
                 k, v = line.split("=", 1)
                 vals[k.strip()] = v.strip()
         if "MAJOR" in vals and "BUILD" in vals:
-            return f"{vals.get('MAJOR','160')}.{vals.get('MINOR','0')}.{vals.get('BUILD','8155')}.{vals.get('PATCH','1')}"
-    return "160.0.8155.1"
+            return f"{vals.get('MAJOR','160')}.{vals.get('MINOR','0')}.{vals.get('BUILD','8162')}.{vals.get('PATCH','1')}"
+    return "160.0.8162.1"
 
 def parse_version_tuple(v_str):
     try:
@@ -145,7 +145,7 @@ def main():
         "download_url": f"{SERVER_BASE_URL}/{installer_filename}",
         "sha256": sha256,
         "size_bytes": size,
-        "notes": f"Selenium Browser version {version} estable (Chromium M159, AVX2 + Helium)."
+        "notes": f"Selenium Browser version {version} estable (Chromium M160, AVX2 + Helium)."
     }
     
     # Actualizar o agregar
