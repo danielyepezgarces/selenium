@@ -21,6 +21,24 @@ PORT_FILE = OUT_DIR / ".siso_port"
 CACHE_FILE = Path(r"S:\thorium\.last_siso_progress.json")
 TASKS_DIR = Path(r"C:\Users\Daniel Yepez Garces\.gemini\antigravity-cli\brain\0b81f3a6-4813-418b-aec7-129f8916ed94\.system_generated\tasks")
 
+def get_current_version():
+    for vfile in (
+        Path(r"S:\src\chromium\src\chrome\VERSION"),
+        Path(r"S:\thorium\src\chrome\VERSION"),
+    ):
+        if vfile.is_file():
+            try:
+                vals = {}
+                for line in vfile.read_text(encoding="utf-8").splitlines():
+                    if "=" in line:
+                        k, v = line.split("=", 1)
+                        vals[k.strip()] = v.strip()
+                if "MAJOR" in vals and "BUILD" in vals:
+                    return f"{vals.get('MAJOR', '160')}.{vals.get('MINOR', '0')}.{vals.get('BUILD', '0')}.{vals.get('PATCH', '0')}"
+            except Exception:
+                pass
+    return "160.0.0.0"
+
 def is_compiling():
     try:
         out = subprocess.check_output('tasklist /FI "IMAGENAME eq ninja.exe" /NH', shell=True).decode("utf-8", errors="ignore")
@@ -108,6 +126,7 @@ def fetch_progress():
 
     ninja_data = fetch_ninja_progress()
     if ninja_data and ninja_data.get("total"):
+        ninja_data["version"] = get_current_version()
         save_cache(ninja_data)
         return ninja_data
 
@@ -124,12 +143,14 @@ def fetch_progress():
 
     if data and data.get("total"):
         data["is_running"] = True
+        data["version"] = get_current_version()
         save_cache(data)
         return data
 
     cached = load_cache()
     cached["is_running"] = running
     cached["waiting"] = not running
+    cached["version"] = get_current_version()
     return cached
 
 def format_eta(seconds):
@@ -361,7 +382,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <div class="container">
         <div class="header">
             <div class="title">
-                Selenium Browser (M160.0.8162.1)
+                <span id="browser-version">Selenium Browser</span>
                 <span class="badge">AVX2 + Helium</span>
             </div>
             <div class="status-badge">
@@ -421,6 +442,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 const res = await fetch('/api/status');
                 const data = await res.json();
                 if (!data) return;
+
+                if (data.version) {
+                    document.getElementById('browser-version').innerText = 'Selenium Browser (M' + data.version + ')';
+                    document.title = 'Selenium ' + data.version + ' - Monitor de Compilación';
+                }
 
                 const isRunning = data.is_running && !data.waiting;
                 const statusDot = document.getElementById('status-dot');
@@ -558,8 +584,9 @@ def run_console_dashboard():
         status_flag = "COMPILANDO" if data.get("is_running") else "EN ESPERA"
 
         sys.stdout.write("\033[H")
+        ver = data.get("version") or get_current_version()
         print("==============================================================================")
-        print(f"  SELENIUM BROWSER (M159.0.8133.1 AVX2) - [{status_flag}]                     ")
+        print(f"  SELENIUM BROWSER (M{ver} AVX2) - [{status_flag}]                     ")
         print("==============================================================================")
         print(f"  Progreso Global Total : [{bar}] {overall_pct:5.1f}% ({grand_done:,} / {grand_total:,})")
         print(f"  Fase Activa Pendiente : {active_pct:5.1f}% ({done:,} / {total:,}) | Caché: {skipped:,}")

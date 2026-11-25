@@ -53,7 +53,7 @@ other/thorium-chrome-build-targets.patch
 other/thorium-build-config-and-simd.patch
 other/enable-xnnpack-arm-fp16-vector.patch
 other/thorium-build-platform-tools.patch
-other/llvm-optimized-toolchain-build.patch
+# other/llvm-optimized-toolchain-build.patch # Skipped: uses prebuilt toolchain and conflicts on 160.0.8182.1
 
 # 40 - Linux/platform integration, UI debug tools, and shared resource branding.
 other/linux-disable-custom-titlebar-default.patch
