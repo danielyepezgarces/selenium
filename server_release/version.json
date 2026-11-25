@@ -1,23 +1,32 @@
 {
   "name": "Selenium Browser",
-  "version": "160.0.8162.1",
-  "release_date": "2026-11-16",
+  "version": "160.0.8182.1",
+  "release_date": "2026-11-25",
   "channel": "stable",
-  "download_url": "https://update.dyepezg.dev/dl/selenium/selenium_160.0.8162.1_AVX2_installer.exe",
-  "sha256": "5d428b52a2ae35430482620f258c1badffbcfb759f29afbab101becbb96b13b4",
-  "size_bytes": 162497272,
-  "notes": "Selenium Browser version 160.0.8162.1 estable (Chromium M160, AVX2 + Helium).",
+  "download_url": "https://update.dyepezg.dev/dl/selenium/selenium_160.0.8182.1_AVX2_installer.exe",
+  "sha256": "2de65b30da414a82a096b68f249dab5883dd4f5fa2a52a8b8d4419fede83f4e8",
+  "size_bytes": 162224888,
+  "notes": "Selenium Browser version 160.0.8182.1 estable (Chromium M160, AVX2 + Helium).",
   "max_stored_versions": 5,
   "latest": {
-    "version": "160.0.8162.1",
-    "release_date": "2026-11-16",
-    "filename": "selenium_160.0.8162.1_AVX2_installer.exe",
-    "download_url": "https://update.dyepezg.dev/dl/selenium/selenium_160.0.8162.1_AVX2_installer.exe",
-    "sha256": "5d428b52a2ae35430482620f258c1badffbcfb759f29afbab101becbb96b13b4",
-    "size_bytes": 162497272,
-    "notes": "Selenium Browser version 160.0.8162.1 estable (Chromium M160, AVX2 + Helium)."
+    "version": "160.0.8182.1",
+    "release_date": "2026-11-25",
+    "filename": "selenium_160.0.8182.1_AVX2_installer.exe",
+    "download_url": "https://update.dyepezg.dev/dl/selenium/selenium_160.0.8182.1_AVX2_installer.exe",
+    "sha256": "2de65b30da414a82a096b68f249dab5883dd4f5fa2a52a8b8d4419fede83f4e8",
+    "size_bytes": 162224888,
+    "notes": "Selenium Browser version 160.0.8182.1 estable (Chromium M160, AVX2 + Helium)."
   },
   "releases": [
+    {
+      "version": "160.0.8182.1",
+      "release_date": "2026-11-25",
+      "filename": "selenium_160.0.8182.1_AVX2_installer.exe",
+      "download_url": "https://update.dyepezg.dev/dl/selenium/selenium_160.0.8182.1_AVX2_installer.exe",
+      "sha256": "2de65b30da414a82a096b68f249dab5883dd4f5fa2a52a8b8d4419fede83f4e8",
+      "size_bytes": 162224888,
+      "notes": "Selenium Browser version 160.0.8182.1 estable (Chromium M160, AVX2 + Helium)."
+    },
     {
       "version": "160.0.8162.1",
       "release_date": "2026-11-16",
