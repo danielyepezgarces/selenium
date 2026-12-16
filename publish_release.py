@@ -67,14 +67,21 @@ def sign_file(filepath):
         return False
 
 def main():
+    candidates = [
+        p for p in [
+            BUILD_OUT / "selenium_AVX2_installer.exe",
+            BUILD_OUT / "selenium_installer.exe",
+            BUILD_OUT / "mini_installer.exe",
+        ]
+        if p.exists()
+    ]
+    if not candidates:
+        print(f"[ERROR] No se encontro el instalador compilado en: {BUILD_OUT}")
+        sys.exit(1)
+    newest_built = max(candidates, key=lambda p: p.stat().st_mtime)
     source_installer = BUILD_OUT / "selenium_AVX2_installer.exe"
-    if not source_installer.exists():
-        source_mini = BUILD_OUT / "mini_installer.exe"
-        if source_mini.exists():
-            shutil.copy2(source_mini, source_installer)
-        else:
-            print(f"[ERROR] No se encontro el instalador compilado en: {source_installer}")
-            sys.exit(1)
+    if newest_built != source_installer:
+        shutil.copy2(newest_built, source_installer)
 
     version = get_exe_version(source_installer)
     release_date = datetime.date.today().isoformat()

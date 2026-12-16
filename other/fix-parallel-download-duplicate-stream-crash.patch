@@ -1,0 +1,16 @@
+diff --git a/components/download/internal/common/download_file_impl.cc b/components/download/internal/common/download_file_impl.cc
+index 0671ec3cbdfa9..32a99c6b4d2a1 100644
+--- a/components/download/internal/common/download_file_impl.cc
++++ b/components/download/internal/common/download_file_impl.cc
+@@ -283,6 +283,11 @@ void DownloadFileImpl::AddInputStream(std::unique_ptr<InputStream> stream,
+     CancelRequest(offset);
+     return;
+   }
++  // Guard against duplicate parallel download streams for the same offset
++  // instead of crashing the browser process on CHECK(inserted).
++  if (source_streams_.contains(offset)) {
++    return;
++  }
+   auto [it, inserted] =
+       source_streams_.insert({offset, std::make_unique<SourceStream>(
+                                           offset, offset, std::move(stream))});

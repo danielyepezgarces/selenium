@@ -28,17 +28,16 @@ diff --git a/chrome/browser/resources/downloads/item.html.ts b/chrome/browser/re
 index 35465838d549f..a5629f0f68536 100644
 --- a/chrome/browser/resources/downloads/item.html.ts
 +++ b/chrome/browser/resources/downloads/item.html.ts
-@@ -45,6 +45,9 @@ export function getHtml(this: DownloadsItemElement) {
+@@ -45,6 +45,8 @@ export function getHtml(this: DownloadsItemElement) {
          <div id="initiator-origin">
            ${this.computeInitiatorOriginText_()}
          </div>
-+        <a id="url" target="_blank"
-+          @click="${this.onUrlClick_}" focus-row-control
++        <a id="url" target="_blank" focus-row-control
 +          focus-type="url">${this.data?.url || ''}</a>
        </div>
  
        <div class="description" role="gridcell"
-@@ -92,7 +95,7 @@ export function getHtml(this: DownloadsItemElement) {
+@@ -92,7 +94,7 @@ export function getHtml(this: DownloadsItemElement) {
              focus-type="copyDownloadLink">
          </cr-icon-button>
          <cr-icon-button id="more-actions" iron-icon="cr:more-vert"
@@ -47,3 +46,15 @@ index 35465838d549f..a5629f0f68536 100644
              title="$i18n{moreActions}" @click="${this.onMoreActionsClick_}"
              aria-haspopup="menu" focus-row-control
              focus-type="actionMenuButton">
+diff --git a/chrome/browser/resources/downloads/item.ts b/chrome/browser/resources/downloads/item.ts
+--- a/chrome/browser/resources/downloads/item.ts
++++ b/chrome/browser/resources/downloads/item.ts
+@@ -958,7 +958,7 @@ export class DownloadsItemElement extends DownloadsItemElementBase {
+     }
+   }
+ 
+-  protected computeShowActionMenu_(): boolean {
++  private computeShowActionMenu_(): boolean {
+     if (!this.data) {
+       return false;
+     }

@@ -117,6 +117,7 @@ other/reduce-doh-request-headers.patch
 other/disable-alternate-error-pages-by-default.patch
 other/add-flag-to-clear-data-on-exit.patch
 other/enable-parallel-downloading-by-default.patch
+other/fix-parallel-download-duplicate-stream-crash.patch
 other/disable-background-mode-by-default.patch
 other/thorium-dino-game.patch
 other/allow-insecure-downloads.patch
@@ -154,3 +155,7 @@ other/add-quick-extension-toggle-menu.patch
 # 95 - Conditional / platform-specific overlays that are still active.
 [raspi] other/linux-widevine-cdm-locations.patch
 [raspi] other/raspi-netflix-chromeos-ua.patch
+
+other/merge-pinned-tabs.patch
+other/selenium-native-updater-relaunch.patch
+other/selenium-google-webstore-compat.patch

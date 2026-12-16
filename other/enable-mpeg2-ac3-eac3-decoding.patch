@@ -42,15 +42,17 @@ index 6b021822da201..c17a74ba02418 100644
      case AudioCodec::kALAC:
        return AV_CODEC_ID_ALAC;
      case AudioCodec::kMP3:
-@@ -1119,7 +1125,7 @@ int32_t HashCodecName(const char* codec_name) {
- 
- const char* GetAllowedAudioDecoders() {
+@@ -1248,9 +1254,9 @@ const char* GetAllowedAudioDecoders() {
+   //
+   // FLAC, MP3, PCM, and Vorbis are decoded by SymphoniaAudioDecoder and Opus
+   // by OpusAudioDecoder, which leaves only AAC for FFmpeg.
  #if BUILDFLAG(USE_PROPRIETARY_CODECS)
--#define EXTRA_CODECS ",aac"
-+#define EXTRA_CODECS ",aac,ac3,eac3"
+-  return "aac";
++  return "aac,ac3,eac3";
  #else
- #define EXTRA_CODECS
+   return "";
  #endif
+ }
 diff --git a/media/filters/ffmpeg_glue.cc b/media/filters/ffmpeg_glue.cc
 index fcacae3add97e..83d1fee3c5901 100644
 --- a/media/filters/ffmpeg_glue.cc

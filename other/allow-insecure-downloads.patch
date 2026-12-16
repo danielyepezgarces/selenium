@@ -106,61 +106,31 @@ diff --git a/chrome/browser/download/insecure_download_blocking.cc b/chrome/brow
 index b9614a9fc6eac..d43db31cdf191 100644
 --- a/chrome/browser/download/insecure_download_blocking.cc
 +++ b/chrome/browser/download/insecure_download_blocking.cc
-@@ -1,4 +1,4 @@
+@@ -1,11 +1,12 @@
 -// Copyright 2019 The Chromium Authors
 +// Copyright 2026 The Chromium Authors and Alex313031
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
-@@ -6,6 +6,7 @@
+ #include "chrome/browser/download/insecure_download_blocking.h"
  
  #include <optional>
  
 +#include "base/command_line.h"
- #include "base/debug/crash_logging.h"
- #include "base/debug/dump_without_crashing.h"
- #include "base/memory/raw_ptr.h"
-@@ -155,6 +156,9 @@ struct InsecureDownloadData {
-     // used for Chrome stuff. Background fetch should probably be HTTPS-only.
-     auto download_source = item->GetDownloadSource();
-     auto transition_type = item->GetTransitionType();
-+    static const bool allow_insecure_downloads =
-+        base::CommandLine::ForCurrentProcess()->HasSwitch(
-+            "allow-insecure-downloads");
-     if (download_source == DownloadSource::RETRY ||
-         ui::PageTransitionCoreTypeIs(transition_type,
-                                      ui::PAGE_TRANSITION_RELOAD) ||
-@@ -170,7 +174,8 @@ struct InsecureDownloadData {
-         download_source == DownloadSource::OFFLINE_PAGE ||
-         download_source == DownloadSource::INTERNAL_API ||
-         download_source == DownloadSource::EXTENSION_API ||
--        download_source == DownloadSource::EXTENSION_INSTALLER) {
-+        download_source == DownloadSource::EXTENSION_INSTALLER ||
-+        allow_insecure_downloads) {
-       is_mixed_content_ = false;
-     } else {  // Not ignorable download.
-       // Mixed downloads are those initiated by a secure initiator but not
-@@ -192,7 +197,8 @@ struct InsecureDownloadData {
-         download_source == DownloadSource::OFFLINE_PAGE ||
-         download_source == DownloadSource::INTERNAL_API ||
-         download_source == DownloadSource::EXTENSION_API ||
--        download_source == DownloadSource::EXTENSION_INSTALLER) {
-+        download_source == DownloadSource::EXTENSION_INSTALLER ||
-+        allow_insecure_downloads) {
-       is_insecure_download_ = false;
-     } else {  // Not ignorable download.
-       // TODO(crbug.com/40857867): Add blocking metrics.
-@@ -346,8 +352,11 @@ InsecureDownloadStatus GetInsecureDownloadStatusForDownload(
+ #include "build/build_config.h"
+ #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+ #include "chrome/common/pref_names.h"
+@@ -62,7 +63,13 @@ bool IsHttpsFirstModeEnabled(Profile* profile) {
+ InsecureDownloadStatus GetInsecureDownloadStatusForDownload(
+     Profile* profile,
+     const base::FilePath& path,
      const download::DownloadItem* item) {
-   InsecureDownloadData data(path, item);
- 
--  // If the download is fully secure, early abort.
--  if (!data.is_insecure_download_) {
 +  static const bool allow_insecure_downloads =
 +      base::CommandLine::ForCurrentProcess()->HasSwitch(
 +          "allow-insecure-downloads");
-+  // If the download is fully secure, early abort. Don't nag.
-+  if (!data.is_insecure_download_ || allow_insecure_downloads) {
-     return InsecureDownloadStatus::SAFE;
-   }
- 
++  if (allow_insecure_downloads) {
++    return InsecureDownloadStatus::SAFE;
++  }
+   return download::GetInsecureDownloadStatusForDownload(
+       path, item, IsHttpsFirstModeEnabled(profile),
+       [profile](const std::optional<url::Origin>& initiator) {

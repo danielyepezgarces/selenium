@@ -51,9 +51,9 @@ index 1a68ca9232194..77128388cb0a6 100644
      {ui::VKEY_W, ui::EF_PLATFORM_ACCELERATOR, IDC_CLOSE_TAB},
      {ui::VKEY_W, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
       IDC_CLOSE_WINDOW},
-@@ -172,7 +175,7 @@ constexpr AcceleratorMapping kDesktopOnlyAcceleratorMap[] = {
-     {ui::VKEY_L, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
-      IDC_TOGGLE_VERTICAL_TABS_COLLAPSE},
+@@ -176,7 +179,7 @@ constexpr AcceleratorMapping kDesktopOnlyAcceleratorMap[] = {
+     {ui::VKEY_M, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
+      IDC_SHOW_AVATAR_MENU},
  #if BUILDFLAG(ENABLE_PRINTING)
 -    {ui::VKEY_P, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN, IDC_BASIC_PRINT},
 +    {ui::VKEY_P, ui::EF_ALT_DOWN | ui::EF_PLATFORM_ACCELERATOR, IDC_BASIC_PRINT},

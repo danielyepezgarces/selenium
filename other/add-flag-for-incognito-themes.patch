@@ -86,18 +86,17 @@ diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/them
 index cb1dd91e6d83b..d5b4e2ee7d2e9 100644
 --- a/chrome/browser/themes/theme_service.cc
 +++ b/chrome/browser/themes/theme_service.cc
-@@ -722,7 +722,10 @@ ui::ColorProviderKey ThemeService::GetColorProviderKey(
-   DCHECK_EQ(profile->GetOriginalProfile(), profile_);
+@@ -829,6 +829,9 @@ ui::ColorProviderKey ThemeService::GetColorProviderKey(
+   CHECK_EQ(profile->GetOriginalProfile(), profile_, base::NotFatalUntil::M163);
  
    ui::ColorProviderKey key = base_key;
--  const bool is_incognito = profile->IsIncognitoProfile();
+-  const bool is_incognito = profile->IsIncognitoBranded();
 +  const bool is_incognito =
-+      profile->IsIncognitoProfile() &&
++      profile->IsIncognitoBranded() &&
 +      !base::CommandLine::ForCurrentProcess()->HasSwitch(
 +          "enable-incognito-themes");
    const bool is_isolated = profile->IsEnterpriseIsolatedModeProfile();
- 
-   // color_mode.
+   if (is_incognito || is_isolated) {
 diff --git a/chrome/browser/ui/views/frame/browser_widget.cc b/chrome/browser/ui/views/frame/browser_widget.cc
 index a335e2d5ccd0e..b69ef3e0301ee 100644
 --- a/chrome/browser/ui/views/frame/browser_widget.cc

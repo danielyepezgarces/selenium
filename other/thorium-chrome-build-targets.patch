@@ -14,14 +14,14 @@ index 9b0920537c9d3..75a17f190c9e4 100644
      inputs = [
 -      "$root_out_dir/initialexe/chrome.exe",
 -      "$root_out_dir/initialexe/chrome.exe.pdb",
-+      "$root_out_dir/initialexe/thorium.exe",
-+      "$root_out_dir/initialexe/thorium.exe.pdb",
++      "$root_out_dir/initialexe/selenium.exe",
++      "$root_out_dir/initialexe/selenium.exe.pdb",
      ]
      outputs = [
 -      "$root_out_dir/chrome.exe",
 -      "$root_out_dir/chrome.exe.pdb",
-+      "$root_out_dir/thorium.exe",
-+      "$root_out_dir/thorium.exe.pdb",
++      "$root_out_dir/selenium.exe",
++      "$root_out_dir/selenium.exe.pdb",
      ]
      args = [
        "-i",
@@ -31,7 +31,7 @@ index 9b0920537c9d3..75a17f190c9e4 100644
    if (is_win) {
 -    _chrome_output_name = "initialexe/chrome"
 -  } else {
-+    _chrome_output_name = "initialexe/thorium"
++    _chrome_output_name = "initialexe/selenium"
 +  } else if (is_chromeos) {
      _chrome_output_name = "chrome"
 +  } else {

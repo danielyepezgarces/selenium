@@ -94,7 +94,7 @@ if (_thorium_x86_apply_profile) {
       "-msse3",
       "-mavx",
     ]
-    thorium_x86_isa_rustflags = [ "-Ctarget-feature=+sse3,+avx,-fast-gather,+prefer-no-gather,+prefer-no-scatter" ]
+    thorium_x86_isa_rustflags = [ "-Ctarget-feature=+sse3,+avx" ]
     thorium_x86_tune_cflags = [
       "-mtune=sandybridge",
       "-mno-gather",
@@ -108,7 +108,7 @@ if (_thorium_x86_apply_profile) {
       "-mavx",
       "-mfma",
     ]
-    thorium_x86_isa_rustflags = [ "-Ctarget-feature=+sse3,+avx,+fma,-fast-gather,+prefer-no-gather,+prefer-no-scatter" ]
+    thorium_x86_isa_rustflags = [ "-Ctarget-feature=+sse3,+avx,+fma" ]
     thorium_x86_tune_cflags = [
       "-mtune=piledriver",
       "-mno-gather",
@@ -154,8 +154,6 @@ if (_thorium_x86_apply_profile) {
       thorium_x86_tune_rustflags = [ "-Ztune-cpu=skylake" ]
     }
 
-    _thorium_rust_target_features +=
-        ",-fast-gather,+prefer-no-gather,+prefer-no-scatter"
     thorium_x86_isa_rustflags =
         [ "-Ctarget-feature=" + _thorium_rust_target_features ]
     thorium_x86_tune_cflags += [

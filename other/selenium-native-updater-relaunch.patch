@@ -1,0 +1,935 @@
+diff --git a/chrome/browser/first_run/upgrade_util_win.cc b/chrome/browser/first_run/upgrade_util_win.cc
+index e0d18eff7efea..a8ca79ca3c6e6 100644
+--- a/chrome/browser/first_run/upgrade_util_win.cc
++++ b/chrome/browser/first_run/upgrade_util_win.cc
+@@ -19,6 +19,7 @@
+ #include "base/base_paths.h"
+ #include "base/check.h"
+ #include "base/command_line.h"
++#include "base/files/file_enumerator.h"
+ #include "base/files/file_path.h"
+ #include "base/files/file_util.h"
+ #include "base/functional/bind.h"
+@@ -39,6 +40,7 @@
+ #include "base/time/time.h"
+ #include "base/trace_event/trace_event.h"
+ #include "base/values.h"
++#include "base/version.h"
+ #include "base/win/registry.h"
+ #include "base/win/scoped_bstr.h"
+ #include "base/win/scoped_variant.h"
+@@ -53,6 +55,7 @@
+ #include "chrome/common/pref_names.h"
+ #include "chrome/install_static/install_util.h"
+ #include "chrome/installer/util/app_command.h"
++#include "chrome/installer/util/google_update_constants.h"
+ #include "chrome/installer/util/per_install_values.h"
+ #include "chrome/installer/util/util_constants.h"
+ #include "components/prefs/pref_service.h"
+@@ -399,6 +402,212 @@ bool InvokeGoogleUpdateForRename() {
+ #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ }
+ 
++void CleanStaleOldExecutables(const base::FilePath& exe_dir) {
++  base::FileEnumerator enumerator(exe_dir, /*recursive=*/false,
++                                  base::FileEnumerator::FILES,
++                                  L"old_*_*.tmp");
++  for (base::FilePath file = enumerator.Next(); !file.empty();
++       file = enumerator.Next()) {
++    ::DeleteFileW(file.value().c_str());
++  }
++}
++
++bool PrepareOldTargetSlot(const base::FilePath& exe_dir,
++                          const base::FilePath& old_target,
++                          const wchar_t* prefix) {
++  if (!base::PathExists(old_target)) {
++    return true;
++  }
++  if (::DeleteFileW(old_target.value().c_str())) {
++    return true;
++  }
++  // `old_selenium.exe` is still mapped by the current or a recently exited
++  // process. On NTFS, renaming an executing/mapped image to a unique temporary
++  // name in the same directory succeeds even when deletion is denied.
++  const std::wstring unique_name =
++      std::wstring(prefix) + L"_" +
++      base::NumberToWString(::GetCurrentProcessId()) + L"_" +
++      base::NumberToWString(::GetTickCount64()) + L".tmp";
++  const base::FilePath aside_path = exe_dir.Append(unique_name);
++  if (::MoveFileExW(old_target.value().c_str(), aside_path.value().c_str(),
++                    MOVEFILE_REPLACE_EXISTING)) {
++    // Best-effort cleanup on next reboot if we lack permission later; ignore
++    // failure for non-elevated users.
++    ::MoveFileExW(aside_path.value().c_str(), nullptr,
++                  MOVEFILE_DELAY_UNTIL_REBOOT);
++    return true;
++  }
++  return false;
++}
++
++void ClearInUseUpdateRegistryMarkers(HKEY root_key) {
++  const std::wstring clients_key = install_static::GetClientsKeyPath();
++  base::win::RegKey key;
++  if (key.Open(root_key, clients_key.c_str(),
++               KEY_SET_VALUE | KEY_WOW64_32KEY) == ERROR_SUCCESS) {
++    key.DeleteValue(google_update::kRegOldVersionField);
++    key.DeleteValue(google_update::kRegCriticalVersionField);
++    key.DeleteValue(installer::kCmdRenameChromeExe);
++  }
++  const std::wstring cmd_subkey =
++      clients_key + L"\\" + google_update::kRegCommandsKey + L"\\" +
++      installer::kCmdRenameChromeExe;
++  base::win::RegKey commands_root;
++  if (commands_root.Open(root_key, cmd_subkey.c_str(),
++                         KEY_SET_VALUE | DELETE | KEY_WOW64_32KEY) ==
++      ERROR_SUCCESS) {
++    commands_root.DeleteKey(L"");
++  }
++}
++
++bool TryNativeInProcessSwap(bool* out_access_denied) {
++  if (out_access_denied) {
++    *out_access_denied = false;
++  }
++  base::FilePath exe_dir;
++  if (!base::PathService::Get(base::DIR_EXE, &exe_dir)) {
++    return false;
++  }
++
++  const base::FilePath chrome_exe = exe_dir.Append(installer::kChromeExe);
++  const base::FilePath new_chrome_exe =
++      exe_dir.Append(installer::kChromeNewExe);
++  const base::FilePath old_chrome_exe =
++      exe_dir.Append(installer::kChromeOldExe);
++  if (!base::PathExists(new_chrome_exe)) {
++    return false;
++  }
++
++  CleanStaleOldExecutables(exe_dir);
++
++  constexpr int kMaxSwapAttempts = 12;
++  constexpr base::TimeDelta kSwapRetryDelay = base::Milliseconds(50);
++
++  bool moved_current_to_old = false;
++  if (base::PathExists(chrome_exe)) {
++    for (int attempt = 0; attempt < kMaxSwapAttempts; ++attempt) {
++      PrepareOldTargetSlot(exe_dir, old_chrome_exe, L"old_selenium");
++      if (::MoveFileExW(chrome_exe.value().c_str(),
++                        old_chrome_exe.value().c_str(),
++                        MOVEFILE_REPLACE_EXISTING)) {
++        moved_current_to_old = true;
++        break;
++      }
++      const DWORD err = ::GetLastError();
++      if (err == ERROR_FILE_NOT_FOUND) {
++        break;
++      }
++      if (err == ERROR_ACCESS_DENIED && install_static::IsSystemInstall()) {
++        if (out_access_denied) {
++          *out_access_denied = true;
++        }
++        return false;
++      }
++      base::PlatformThread::Sleep(kSwapRetryDelay);
++    }
++    if (!moved_current_to_old && base::PathExists(chrome_exe)) {
++      return false;
++    }
++  }
++
++  bool promoted_new = false;
++  for (int attempt = 0; attempt < kMaxSwapAttempts; ++attempt) {
++    if (::MoveFileExW(new_chrome_exe.value().c_str(),
++                      chrome_exe.value().c_str(),
++                      MOVEFILE_REPLACE_EXISTING)) {
++      promoted_new = true;
++      break;
++    }
++    const DWORD err = ::GetLastError();
++    if (err == ERROR_ACCESS_DENIED && install_static::IsSystemInstall() &&
++        !moved_current_to_old) {
++      if (out_access_denied) {
++        *out_access_denied = true;
++      }
++      return false;
++    }
++    base::PlatformThread::Sleep(kSwapRetryDelay);
++  }
++
++  if (!promoted_new) {
++    if (moved_current_to_old && !base::PathExists(chrome_exe)) {
++      ::MoveFileExW(old_chrome_exe.value().c_str(), chrome_exe.value().c_str(),
++                    MOVEFILE_REPLACE_EXISTING);
++    }
++    return false;
++  }
++
++  // Best-effort swap of chrome_proxy.exe if a staged new_chrome_proxy.exe
++  // exists. Never fail the primary browser swap if proxy is absent or in use.
++  const base::FilePath proxy_exe = exe_dir.Append(installer::kChromeProxyExe);
++  const base::FilePath new_proxy_exe =
++      exe_dir.Append(installer::kChromeProxyNewExe);
++  const base::FilePath old_proxy_exe =
++      exe_dir.Append(installer::kChromeProxyOldExe);
++  if (base::PathExists(new_proxy_exe)) {
++    PrepareOldTargetSlot(exe_dir, old_proxy_exe, L"old_proxy");
++    if (!base::PathExists(proxy_exe) ||
++        ::MoveFileExW(proxy_exe.value().c_str(), old_proxy_exe.value().c_str(),
++                      MOVEFILE_REPLACE_EXISTING)) {
++      ::MoveFileExW(new_proxy_exe.value().c_str(), proxy_exe.value().c_str(),
++                    MOVEFILE_REPLACE_EXISTING);
++    }
++  }
++
++  ClearInUseUpdateRegistryMarkers(install_static::IsSystemInstall()
++                                      ? HKEY_LOCAL_MACHINE
++                                      : HKEY_CURRENT_USER);
++  return true;
++}
++
++bool TryElevatedSetupSwap() {
++  base::FilePath exe_dir;
++  if (!base::PathService::Get(base::DIR_EXE, &exe_dir)) {
++    return false;
++  }
++
++  // Locate the newest `<version>\Installer\setup.exe` under the install dir.
++  base::Version best_version;
++  base::FilePath best_setup;
++  base::FileEnumerator dirs(exe_dir, /*recursive=*/false,
++                            base::FileEnumerator::DIRECTORIES);
++  for (base::FilePath sub = dirs.Next(); !sub.empty(); sub = dirs.Next()) {
++    const base::Version candidate(sub.BaseName().MaybeAsASCII());
++    if (!candidate.IsValid()) {
++      continue;
++    }
++    const base::FilePath candidate_setup =
++        sub.Append(installer::kInstallerDir).Append(installer::kSetupExe);
++    if (base::PathExists(candidate_setup) &&
++        (!best_version.IsValid() || candidate > best_version)) {
++      best_version = candidate;
++      best_setup = candidate_setup;
++    }
++  }
++  if (best_setup.empty()) {
++    return false;
++  }
++
++  std::wstring params = L"--rename-chrome-exe --system-level";
++  SHELLEXECUTEINFOW sei = {};
++  sei.cbSize = sizeof(sei);
++  sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
++  sei.lpVerb = L"runas";
++  sei.lpFile = best_setup.value().c_str();
++  sei.lpParameters = params.c_str();
++  sei.nShow = SW_HIDE;
++  if (!::ShellExecuteExW(&sei) || !sei.hProcess) {
++    return false;
++  }
++
++  ::WaitForSingleObject(sei.hProcess, 30000);
++  DWORD exit_code = 1;
++  ::GetExitCodeProcess(sei.hProcess, &exit_code);
++  ::CloseHandle(sei.hProcess);
++  return exit_code == installer::RENAME_SUCCESSFUL ||
++         !upgrade_util::IsUpdatePendingRestart();
++}
++
+ }  // namespace
+ 
+ namespace upgrade_util {
+@@ -462,7 +671,27 @@ bool RelaunchChromeBrowserImpl(const base::CommandLine& command_line,
+     chrome_exe_command_line.RemoveSwitch(switches::kWaitForParentHandle);
+   }
+ 
+-  return base::LaunchProcess(chrome_exe_command_line, launch_options).IsValid();
++  // Retry transient launch failures caused by Windows Defender / SmartScreen
++  // briefly locking `selenium.exe` immediately after an in-use executable swap.
++  constexpr int kMaxLaunchAttempts = 15;
++  constexpr base::TimeDelta kLaunchRetryDelay = base::Milliseconds(80);
++  for (int attempt = 0; attempt < kMaxLaunchAttempts; ++attempt) {
++    if (base::LaunchProcess(chrome_exe_command_line, launch_options)
++            .IsValid()) {
++      return true;
++    }
++    base::PlatformThread::Sleep(kLaunchRetryDelay);
++  }
++
++  // Final fallback without inherited handle in case third-party security hooks
++  // reject handle inheritance during process creation.
++  if (parent_handle_for_child.is_valid()) {
++    launch_options.handles_to_inherit.clear();
++    chrome_exe_command_line.RemoveSwitch(switches::kWaitForParentHandle);
++    return base::LaunchProcess(chrome_exe_command_line, launch_options)
++        .IsValid();
++  }
++  return false;
+ }
+ 
+ bool IsUpdatePendingRestart() {
+@@ -483,16 +712,26 @@ bool SwapNewChromeExeIfPresent() {
+   // any race condition.
+   CHECK(ChromeProcessSingleton::IsSingletonInstance());
+ 
+-  // If this is a system-level install, ask Google Update to launch an elevated
+-  // process to rename Chrome executables.
+-  if (install_static::IsSystemInstall())
+-    return InvokeGoogleUpdateForRename();
++  // Fast path: perform an atomic Win32 swap directly in-process without
++  // depending on Omaha COM or external setup.exe registry commands.
++  bool access_denied = false;
++  if (TryNativeInProcessSwap(&access_denied)) {
++    return true;
++  }
+ 
+-  // If this is a user-level install, directly launch a process to rename Chrome
+-  // executables. Obtain the command to launch the process from the registry.
++  // If this is a system-level install, try Google Update if available, and fall
++  // back to running the installed setup.exe elevated when Omaha is absent.
++  if (install_static::IsSystemInstall()) {
++    if (InvokeGoogleUpdateForRename()) {
++      return true;
++    }
++    return access_denied ? TryElevatedSetupSwap() : false;
++  }
++
++  // User-level fallback via registered AppCommand (`setup.exe --rename-chrome-exe`).
+   installer::AppCommand rename_cmd(installer::kCmdRenameChromeExe, {});
+   if (!rename_cmd.Initialize(HKEY_CURRENT_USER))
+-    return false;
++    return TryNativeInProcessSwap(nullptr);
+ 
+   base::LaunchOptions options;
+   options.wait = true;
+@@ -502,18 +741,18 @@ bool SwapNewChromeExeIfPresent() {
+       base::LaunchProcess(rename_cmd.command_line(), options);
+   if (!process.IsValid()) {
+     PLOG(ERROR) << "Launch rename process failed";
+-    return false;
++    return TryNativeInProcessSwap(nullptr);
+   }
+ 
+   DWORD exit_code;
+   if (!::GetExitCodeProcess(process.Handle(), &exit_code)) {
+     PLOG(ERROR) << "GetExitCodeProcess of rename process failed";
+-    return false;
++    return !IsUpdatePendingRestart();
+   }
+ 
+   if (exit_code != installer::RENAME_SUCCESSFUL) {
+     LOG(ERROR) << "Rename process failed with exit code " << exit_code;
+-    return false;
++    return TryNativeInProcessSwap(nullptr);
+   }
+ 
+   return true;
+@@ -547,6 +786,14 @@ bool DoUpgradeTasks(const base::CommandLine& command_line) {
+   CHECK(ChromeProcessSingleton::IsSingletonInstance());
+ 
+   bool did_swap = false;
++  if (IsUpdatePendingRestart() &&
++      command_line.HasSwitch(switches::kRestart)) {
++    // Wait briefly if the previous browser instance's kernel event is still
++    // winding down during a restart.
++    for (int i = 0; i < 40 && browser_util::IsBrowserAlreadyRunning(); ++i) {
++      base::PlatformThread::Sleep(base::Milliseconds(50));
++    }
++  }
+   if (!browser_util::IsBrowserAlreadyRunning())
+     did_swap = SwapNewChromeExeIfPresent();
+ 
+@@ -556,8 +803,12 @@ bool DoUpgradeTasks(const base::CommandLine& command_line) {
+     return false;
+   }
+ 
+-  // At this point the chrome.exe has been swapped with the new one.
+-  if (!RelaunchChromeBrowser(command_line)) {
++  // At this point the chrome.exe has been swapped with the new one. Pass
++  // `wait_for_parent = true` so the newly spawned browser waits until this
++  // process releases `ChromeProcessSingleton` instead of being swallowed by
++  // `AttemptFastNotify`.
++  if (!RelaunchChromeBrowser(command_line, /*force_breakaway_from_job=*/false,
++                             /*wait_for_parent=*/true)) {
+     // The relaunch failed. Feel free to panic now.
+     DUMP_WILL_BE_NOTREACHED();
+   }
+diff --git a/chrome/browser/lifetime/browser_shutdown.cc b/chrome/browser/lifetime/browser_shutdown.cc
+index 47eedcc559eff..4213df877c786 100644
+--- a/chrome/browser/lifetime/browser_shutdown.cc
++++ b/chrome/browser/lifetime/browser_shutdown.cc
+@@ -48,6 +48,9 @@
+ #include "services/network/public/mojom/cookie_manager.mojom.h"
+ 
+ #if BUILDFLAG(IS_WIN)
++#include "base/process/process.h"
++#include "base/threading/platform_thread.h"
++#include "base/win/win_util.h"
+ #include "chrome/browser/first_run/upgrade_util_win.h"
+ #include "chrome/browser/win/browser_util.h"
+ #include "chrome/common/chrome_features.h"
+@@ -421,9 +424,16 @@ void ShutdownPostThreadsStop(RestartMode restart_mode) {
+ #endif
+ 
+ #if BUILDFLAG(IS_WIN)
+-  if (!browser_util::IsBrowserAlreadyRunning() &&
+-      g_shutdown_type != ShutdownType::kEndSession) {
+-    upgrade_util::SwapNewChromeExeIfPresent();
++  if (g_shutdown_type != ShutdownType::kEndSession) {
++    if (restart_mode != RestartMode::kNoRestart &&
++        upgrade_util::IsUpdatePendingRestart()) {
++      for (int i = 0; i < 30 && browser_util::IsBrowserAlreadyRunning(); ++i) {
++        base::PlatformThread::Sleep(base::Milliseconds(50));
++      }
++    }
++    if (!browser_util::IsBrowserAlreadyRunning()) {
++      upgrade_util::SwapNewChromeExeIfPresent();
++    }
+   }
+ #endif
+ 
+@@ -438,18 +448,25 @@ void ShutdownPostThreadsStop(RestartMode restart_mode) {
+     // via its process exit code. Select the exit code based on the flavor of
+     // restart and tell the runner to return this value so that it bubbles up
+     // and out of ChromeMain and is eventually returned from wWinMain.
+-    if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+-            switches::kIsolated)) {
++    const bool is_isolated =
++        base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kIsolated);
++    if (is_isolated) {
+       content::BrowserMainRunner::SetOverrideResultCode(
+           restart_mode == RestartMode::kRestartInBackground
+               ? CHROME_RESULT_CODE_NORMAL_EXIT_RELAUNCH_BACKGROUND
+               : CHROME_RESULT_CODE_NORMAL_EXIT_RELAUNCH_REQUESTED);
+     }
+-    const bool wait_for_parent =
+-        base::FeatureList::IsEnabled(features::kRelaunchWaitForParentProcess);
+-    upgrade_util::RelaunchChromeBrowser(new_cl,
+-                                        /*force_breakaway_from_job=*/false,
+-                                        wait_for_parent);
++    // Always synchronize child startup on parent process termination so the new
++    // browser never races on Profile/ProcessSingleton locks, then exit
++    // immediately since BrowserProcess and all threads are already stopped and
++    // flushed (avoiding multi-second ThinLTO static destructor stalls).
++    if (upgrade_util::RelaunchChromeBrowser(
++            new_cl, /*force_breakaway_from_job=*/false,
++            /*wait_for_parent=*/true) &&
++        !is_isolated) {
++      base::win::SetShouldCrashOnProcessDetach(false);
++      base::Process::TerminateCurrentProcessImmediately(0);
++    }
+ #else
+     upgrade_util::RelaunchChromeBrowser(new_cl);
+ #endif  // BUILDFLAG(IS_WIN)
+diff --git a/chrome/browser/upgrade_detector/upgrade_detector_impl.cc b/chrome/browser/upgrade_detector/upgrade_detector_impl.cc
+index 896bd806c7624..c3c535ee3256a 100644
+--- a/chrome/browser/upgrade_detector/upgrade_detector_impl.cc
++++ b/chrome/browser/upgrade_detector/upgrade_detector_impl.cc
+@@ -42,14 +42,41 @@
+ #include "content/public/browser/browser_thread.h"
+ 
+ #if BUILDFLAG(IS_WIN)
++#include <windows.h>
++#include <bcrypt.h>
++#include <winhttp.h>
++
++#include "base/files/file_enumerator.h"
++#include "base/files/file_path.h"
++#include "base/files/file_util.h"
++#include "base/json/json_reader.h"
++#include "base/path_service.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/task/thread_pool.h"
++#include "base/threading/platform_thread.h"
++#include "base/values.h"
+ #include "chrome/installer/util/google_update_settings.h"
++#include "chrome/installer/util/install_util.h"
++#include "chrome/installer/util/util_constants.h"
++
++#pragma comment(lib, "bcrypt.lib")
++#pragma comment(lib, "winhttp.lib")
+ #endif
+ 
+ namespace {
+ 
+ // The default thresholds for reaching annoyance levels.
++#if BUILDFLAG(IS_WIN)
++// Show the native "Update available / Relaunch" toolbar chip immediately once
++// Selenium's built-in updater finishes staging a new version.
++constexpr auto kDefaultVeryLowThreshold = base::Seconds(0);
++constexpr auto kDefaultLowThreshold = base::Seconds(2);
++#else
+ constexpr auto kDefaultVeryLowThreshold = base::Hours(1);
+ constexpr auto kDefaultLowThreshold = base::Days(2);
++#endif
+ constexpr auto kDefaultElevatedThreshold = base::Days(4);
+ constexpr auto kDefaultHighThreshold = base::Days(7);
+ constexpr auto kDefaultGraceThreshold = kDefaultHighThreshold - base::Hours(1);
+@@ -105,6 +132,412 @@ bool IsTesting() {
+          SimulatingOutdated();
+ }
+ 
++#if BUILDFLAG(IS_WIN)
++constexpr wchar_t kSeleniumBgUpdaterMutex[] =
++    L"Local\\SeleniumBrowserUpdaterMutex";
++constexpr wchar_t kSeleniumBgUserAgent[] = L"Selenium-Browser-AutoUpdater/2.0";
++constexpr wchar_t kSeleniumManifestUrl[] =
++    L"https://update.dyepezg.dev/dl/selenium/version.json";
++constexpr auto kInitialBackgroundCheckDelay = base::Seconds(45);
++constexpr auto kPeriodicBackgroundCheckInterval = base::Hours(4);
++
++struct ScopedBgWinHttp {
++  explicit ScopedBgWinHttp(HINTERNET handle = nullptr) : h(handle) {}
++  ~ScopedBgWinHttp() {
++    if (h) {
++      ::WinHttpCloseHandle(h);
++    }
++  }
++  ScopedBgWinHttp(const ScopedBgWinHttp&) = delete;
++  ScopedBgWinHttp& operator=(const ScopedBgWinHttp&) = delete;
++  HINTERNET h;
++};
++
++struct ScopedBgHandle {
++  explicit ScopedBgHandle(HANDLE handle = nullptr) : h(handle) {}
++  ~ScopedBgHandle() {
++    if (h && h != INVALID_HANDLE_VALUE) {
++      ::CloseHandle(h);
++    }
++  }
++  ScopedBgHandle(const ScopedBgHandle&) = delete;
++  ScopedBgHandle& operator=(const ScopedBgHandle&) = delete;
++  HANDLE h;
++};
++
++struct ScopedBgMutexLock {
++  HANDLE mutex = nullptr;
++  bool locked = false;
++  ScopedBgMutexLock() {
++    mutex = ::CreateMutexW(nullptr, FALSE, kSeleniumBgUpdaterMutex);
++    if (mutex) {
++      const DWORD res = ::WaitForSingleObject(mutex, 0);
++      locked = (res == WAIT_OBJECT_0 || res == WAIT_ABANDONED);
++    }
++  }
++  ~ScopedBgMutexLock() {
++    if (mutex) {
++      if (locked) {
++        ::ReleaseMutex(mutex);
++      }
++      ::CloseHandle(mutex);
++    }
++  }
++};
++
++bool OpenBgWinHttpGet(const std::wstring& url,
++                      bool bypass_cache,
++                      ScopedBgWinHttp& session,
++                      ScopedBgWinHttp& connect,
++                      ScopedBgWinHttp& request,
++                      DWORD& out_status) {
++  out_status = 0;
++  URL_COMPONENTS components = {};
++  components.dwStructSize = sizeof(components);
++  std::vector<wchar_t> host(256, L'\0');
++  std::vector<wchar_t> path(2048, L'\0');
++  components.lpszHostName = host.data();
++  components.dwHostNameLength = static_cast<DWORD>(host.size());
++  components.lpszUrlPath = path.data();
++  components.dwUrlPathLength = static_cast<DWORD>(path.size());
++  if (!::WinHttpCrackUrl(url.c_str(), static_cast<DWORD>(url.size()), 0,
++                         &components)) {
++    return false;
++  }
++
++  session.h = ::WinHttpOpen(kSeleniumBgUserAgent,
++                            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
++                            WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
++  if (!session.h) {
++    session.h = ::WinHttpOpen(kSeleniumBgUserAgent,
++                              WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
++                              WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
++  }
++  if (!session.h) {
++    return false;
++  }
++  ::WinHttpSetTimeouts(session.h, 8000, 10000, 15000, 30000);
++
++  connect.h = ::WinHttpConnect(session.h, host.data(), components.nPort, 0);
++  if (!connect.h) {
++    return false;
++  }
++
++  DWORD flags =
++      (components.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
++  if (bypass_cache) {
++    flags |= WINHTTP_FLAG_REFRESH;
++  }
++  request.h = ::WinHttpOpenRequest(connect.h, L"GET", path.data(), nullptr,
++                                   WINHTTP_NO_REFERER,
++                                   WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
++  if (!request.h) {
++    return false;
++  }
++  DWORD redirect_policy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
++  ::WinHttpSetOption(request.h, WINHTTP_OPTION_REDIRECT_POLICY,
++                     &redirect_policy, sizeof(redirect_policy));
++  if (!::WinHttpSendRequest(request.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
++                            WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
++      !::WinHttpReceiveResponse(request.h, nullptr)) {
++    return false;
++  }
++  DWORD size = sizeof(out_status);
++  ::WinHttpQueryHeaders(
++      request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
++      WINHTTP_HEADER_NAME_BY_INDEX, &out_status, &size,
++      WINHTTP_NO_HEADER_INDEX);
++  return out_status >= 200 && out_status < 300;
++}
++
++std::optional<base::Version> RunSilentBackgroundUpdateWorker() {
++  // Only auto-stage silently for per-user installs so we never trigger an
++  // unsolicited UAC elevation prompt while the user is browsing.
++  if (!InstallUtil::IsPerUserInstall()) {
++    return std::nullopt;
++  }
++
++  ScopedBgMutexLock lock;
++  if (!lock.locked) {
++    // Interactive `chrome://settings/help` or another instance is active.
++    return std::nullopt;
++  }
++
++  const base::Version& running_ver = version_info::GetVersion();
++  if (!running_ver.IsValid()) {
++    return std::nullopt;
++  }
++
++  // If a newer version is already installed on disk (`new_selenium.exe`),
++  // surface it immediately without hitting the download server again.
++  base::FilePath exe_dir;
++  if (base::PathService::Get(base::DIR_EXE, &exe_dir) &&
++      base::PathExists(exe_dir.Append(installer::kChromeNewExe))) {
++    base::Version staged_ver = InstallUtil::GetChromeVersion(false);
++    if (staged_ver.IsValid() && staged_ver > running_ver) {
++      return staged_ver;
++    }
++  }
++
++  ScopedBgWinHttp session, connect, request;
++  DWORD status = 0;
++  if (!OpenBgWinHttpGet(kSeleniumManifestUrl, /*bypass_cache=*/true, session,
++                        connect, request, status)) {
++    return std::nullopt;
++  }
++
++  std::string manifest_body;
++  std::vector<char> chunk(4096);
++  DWORD bytes_read = 0;
++  while (::WinHttpReadData(request.h, chunk.data(),
++                           static_cast<DWORD>(chunk.size()), &bytes_read) &&
++         bytes_read > 0) {
++    manifest_body.append(chunk.data(), bytes_read);
++    if (manifest_body.size() > 512 * 1024) {
++      return std::nullopt;
++    }
++  }
++
++  std::optional<base::Value> parsed = base::JSONReader::Read(manifest_body, 0);
++  if (!parsed || !parsed->is_dict()) {
++    return std::nullopt;
++  }
++  const base::DictValue& root = parsed->GetDict();
++  const base::DictValue* rel = root.FindDict("latest");
++  if (!rel) {
++    rel = &root;
++  }
++
++  const std::string* ver_str = rel->FindString("version");
++  if (!ver_str) {
++    ver_str = root.FindString("version");
++  }
++  const std::string* url_str = rel->FindString("download_url");
++  if (!url_str) {
++    url_str = root.FindString("download_url");
++  }
++  const std::string* sha_str = rel->FindString("sha256");
++  if (!sha_str) {
++    sha_str = root.FindString("sha256");
++  }
++  if (!ver_str || !url_str || url_str->empty()) {
++    return std::nullopt;
++  }
++
++  base::Version remote_ver(*ver_str);
++  if (!remote_ver.IsValid() || remote_ver <= running_ver) {
++    return std::nullopt;
++  }
++  base::Version installed_ver = InstallUtil::GetChromeVersion(false);
++  if (installed_ver.IsValid() && installed_ver >= remote_ver &&
++      !exe_dir.empty() &&
++      base::PathExists(exe_dir.Append(installer::kChromeNewExe))) {
++    return installed_ver;
++  }
++
++  base::FilePath temp_dir;
++  if (!base::GetTempDir(&temp_dir)) {
++    return std::nullopt;
++  }
++  const base::FilePath update_dir = temp_dir.Append(L"SeleniumUpdate");
++  base::CreateDirectory(update_dir);
++
++  // Best-effort cleanup of old installer artifacts in `%TEMP%\SeleniumUpdate`.
++  base::FileEnumerator old_files(update_dir, /*recursive=*/false,
++                                 base::FileEnumerator::FILES);
++  for (base::FilePath f = old_files.Next(); !f.empty(); f = old_files.Next()) {
++    ::DeleteFileW(f.value().c_str());
++  }
++
++  const std::wstring base_name =
++      L"selenium_" + base::UTF8ToWide(*ver_str) + L"_bg_" +
++      base::NumberToWString(::GetCurrentProcessId());
++  const base::FilePath part_path = update_dir.Append(base_name + L".exe.part");
++  const base::FilePath final_path = update_dir.Append(base_name + L".exe");
++
++  ScopedBgWinHttp dl_session, dl_connect, dl_request;
++  DWORD dl_status = 0;
++  if (!OpenBgWinHttpGet(base::UTF8ToWide(*url_str), /*bypass_cache=*/false,
++                        dl_session, dl_connect, dl_request, dl_status)) {
++    return std::nullopt;
++  }
++
++  ScopedBgHandle out_file(::CreateFileW(
++      part_path.value().c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
++      FILE_ATTRIBUTE_NORMAL, nullptr));
++  if (out_file.h == INVALID_HANDLE_VALUE) {
++    return std::nullopt;
++  }
++
++  BCRYPT_ALG_HANDLE alg = nullptr;
++  BCRYPT_HASH_HANDLE hash = nullptr;
++  std::vector<uint8_t> hash_obj;
++  const std::string expected_sha =
++      sha_str ? base::ToLowerASCII(*sha_str) : std::string();
++  if (!expected_sha.empty()) {
++    DWORD obj_len = 0;
++    DWORD cb_data = 0;
++    if (::BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr,
++                                      0) != 0 ||
++        ::BCryptGetProperty(alg, BCRYPT_OBJECT_LENGTH,
++                            reinterpret_cast<PUCHAR>(&obj_len), sizeof(obj_len),
++                            &cb_data, 0) != 0) {
++      if (alg) {
++        ::BCryptCloseAlgorithmProvider(alg, 0);
++      }
++      ::CloseHandle(out_file.h);
++      out_file.h = nullptr;
++      ::DeleteFileW(part_path.value().c_str());
++      return std::nullopt;
++    }
++    hash_obj.resize(obj_len);
++    if (::BCryptCreateHash(alg, &hash, hash_obj.data(), obj_len, nullptr, 0,
++                           0) != 0) {
++      ::BCryptCloseAlgorithmProvider(alg, 0);
++      ::CloseHandle(out_file.h);
++      out_file.h = nullptr;
++      ::DeleteFileW(part_path.value().c_str());
++      return std::nullopt;
++    }
++  }
++
++  auto cleanup_crypto = [&]() {
++    if (hash) {
++      ::BCryptDestroyHash(hash);
++      hash = nullptr;
++    }
++    if (alg) {
++      ::BCryptCloseAlgorithmProvider(alg, 0);
++      alg = nullptr;
++    }
++  };
++
++  std::vector<uint8_t> buf(64 * 1024);
++  uint64_t total_bytes = 0;
++  bool has_mz_header = false;
++  bool download_ok = true;
++  for (;;) {
++    DWORD n = 0;
++    if (!::WinHttpReadData(dl_request.h, buf.data(),
++                           static_cast<DWORD>(buf.size()), &n)) {
++      download_ok = false;
++      break;
++    }
++    if (n == 0) {
++      break;
++    }
++    if (total_bytes == 0 && n >= 2) {
++      has_mz_header = (buf.at(0) == 'M' && buf.at(1) == 'Z');
++    }
++    DWORD written = 0;
++    if (!::WriteFile(out_file.h, buf.data(), n, &written, nullptr) ||
++        written != n) {
++      download_ok = false;
++      break;
++    }
++    if (hash) {
++      ::BCryptHashData(hash, buf.data(), n, 0);
++    }
++    total_bytes += n;
++  }
++
++  ::FlushFileBuffers(out_file.h);
++  ::CloseHandle(out_file.h);
++  out_file.h = nullptr;
++
++  if (!download_ok || total_bytes < 1024 || !has_mz_header) {
++    cleanup_crypto();
++    ::DeleteFileW(part_path.value().c_str());
++    return std::nullopt;
++  }
++
++  if (hash) {
++    std::vector<uint8_t> digest(32, 0);
++    const bool finish_ok =
++        (::BCryptFinishHash(hash, digest.data(),
++                            static_cast<ULONG>(digest.size()), 0) == 0);
++    cleanup_crypto();
++    if (!finish_ok ||
++        base::ToLowerASCII(base::HexEncode(digest)) != expected_sha) {
++      ::DeleteFileW(part_path.value().c_str());
++      return std::nullopt;
++    }
++  } else {
++    cleanup_crypto();
++  }
++
++  if (!::MoveFileExW(part_path.value().c_str(), final_path.value().c_str(),
++                     MOVEFILE_REPLACE_EXISTING)) {
++    ::DeleteFileW(part_path.value().c_str());
++    return std::nullopt;
++  }
++
++  std::wstring cmd_str =
++      L"\"" + final_path.value() + L"\" --silent --do-not-launch-chrome";
++  PROCESS_INFORMATION pi = {};
++  bool launched = false;
++  for (int attempt = 0; attempt < 6; ++attempt) {
++    std::vector<wchar_t> cmd_buf(cmd_str.begin(), cmd_str.end());
++    cmd_buf.push_back(L'\0');
++    STARTUPINFOW si = {};
++    si.cb = sizeof(si);
++    if (::CreateProcessW(nullptr, cmd_buf.data(), nullptr, nullptr, FALSE,
++                         CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
++      launched = true;
++      break;
++    }
++    base::PlatformThread::Sleep(base::Milliseconds(150));
++  }
++  if (!launched) {
++    ::DeleteFileW(final_path.value().c_str());
++    return std::nullopt;
++  }
++
++  ::CloseHandle(pi.hThread);
++  ::WaitForSingleObject(pi.hProcess, 240000);
++  DWORD exit_code = 1;
++  ::GetExitCodeProcess(pi.hProcess, &exit_code);
++  ::CloseHandle(pi.hProcess);
++  ::DeleteFileW(final_path.value().c_str());
++
++  if (exit_code == 0 ||
++      (!exe_dir.empty() &&
++       base::PathExists(exe_dir.Append(installer::kChromeNewExe)))) {
++    return remote_ver;
++  }
++  return std::nullopt;
++}
++
++void ScheduleSeleniumBackgroundUpdateCycle(base::TimeDelta delay) {
++  content::GetUIThreadTaskRunner({base::TaskPriority::BEST_EFFORT})
++      ->PostDelayedTask(
++          FROM_HERE,
++          base::BindOnce([]() {
++            if (!g_browser_process) {
++              return;
++            }
++            base::ThreadPool::PostTaskAndReplyWithResult(
++                FROM_HERE,
++                {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
++                 base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
++                base::BindOnce(&RunSilentBackgroundUpdateWorker),
++                base::BindOnce([](std::optional<base::Version> staged_ver) {
++                  if (!g_browser_process) {
++                    return;
++                  }
++                  if (staged_ver && staged_ver->IsValid()) {
++                    g_browser_process->GetBuildState()->SetUpdate(
++                        BuildState::UpdateType::kNormalUpdate, *staged_ver,
++                        std::nullopt);
++                  }
++                  ScheduleSeleniumBackgroundUpdateCycle(
++                      kPeriodicBackgroundCheckInterval);
++                }));
++          }),
++          delay);
++}
++#endif  // BUILDFLAG(IS_WIN)
++
+ }  // namespace
+ 
+ UpgradeDetectorImpl::UpgradeDetectorImpl(const base::Clock* clock,
+@@ -482,6 +915,7 @@ void UpgradeDetectorImpl::Init() {
+     variations_service->AddObserver(this);
+   }
+ 
++#if BUILDFLAG(ENABLE_UPDATE_NOTIFICATIONS) || BUILDFLAG(IS_WIN)
+ #if BUILDFLAG(ENABLE_UPDATE_NOTIFICATIONS)
+   // Start checking for outdated builds sometime after startup completes.
+   content::GetUIThreadTaskRunner({base::TaskPriority::BEST_EFFORT})
+@@ -489,11 +923,18 @@ void UpgradeDetectorImpl::Init() {
+           FROM_HERE,
+           base::BindOnce(&UpgradeDetectorImpl::StartOutdatedBuildDetector,
+                          weak_factory_.GetWeakPtr()));
++#endif
+ 
+   auto* const build_state = g_browser_process->GetBuildState();
+   build_state->AddObserver(this);
+   installed_version_poller_.emplace(build_state);
+-#endif  // BUILDFLAG(ENABLE_UPDATE_NOTIFICATIONS)
++
++#if BUILDFLAG(IS_WIN)
++  if (!is_testing_) {
++    ScheduleSeleniumBackgroundUpdateCycle(kInitialBackgroundCheckDelay);
++  }
++#endif
++#endif  // BUILDFLAG(ENABLE_UPDATE_NOTIFICATIONS) || BUILDFLAG(IS_WIN)
+ }
+ 
+ void UpgradeDetectorImpl::Shutdown() {
+diff --git a/chrome/installer/setup/setup_main.cc b/chrome/installer/setup/setup_main.cc
+index eff88d9a603c7..f66d02ecdf051 100644
+--- a/chrome/installer/setup/setup_main.cc
++++ b/chrome/installer/setup/setup_main.cc
+@@ -581,11 +581,15 @@ installer::InstallStatus RenameChromeExecutables(
+       std::make_unique<ConditionFileExists>(chrome_proxy_exe),
+       std::move(move_proxy_to_old_item), nullptr));
+ 
+-  // Strict move: `chrome_proxy_new_exe` must not be present following this
+-  // operation.
+-  install_list->AddMoveTreeWorkItem(chrome_proxy_new_exe, chrome_proxy_exe,
+-                                    temp_path.path(),
+-                                    WorkItem::MoveTreeOptions{});
++  // Move `chrome_proxy_new_exe` only if it was staged, so a missing proxy
++  // binary never aborts and rolls back `selenium.exe` rename.
++  std::unique_ptr<WorkItem> move_new_proxy_item(
++      WorkItem::CreateMoveTreeWorkItem(chrome_proxy_new_exe, chrome_proxy_exe,
++                                       temp_path.path(),
++                                       WorkItem::MoveTreeOptions{}));
++  install_list->AddWorkItem(WorkItem::CreateConditionalWorkItem(
++      std::make_unique<ConditionFileExists>(chrome_proxy_new_exe),
++      std::move(move_new_proxy_item), nullptr));
+ 
+   AddFinalizeUpdateWorkItems(original_state,
+                              base::Version(chrome::kChromeVersion),

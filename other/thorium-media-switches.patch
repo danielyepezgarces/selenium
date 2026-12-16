@@ -8,9 +8,7 @@ index 3f75c218a35f4..e4f1056ead212 100644
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
-@@ -392,6 +392,7 @@ BASE_FEATURE(kAutoPictureInPictureSurveys, base::FEATURE_DISABLED_BY_DEFAULT);
- BASE_FEATURE(kAutoplayBypassForMicCamera, base::FEATURE_ENABLED_BY_DEFAULT);
- 
+@@ -415,4 +415,5 @@
  // Whether we should show a setting to disable autoplay policy.
 +// TODO: Alex313031 Possibly re-disable? Causes Profile picker crash
  BASE_FEATURE(kAutoplayDisableSettings, base::FEATURE_DISABLED_BY_DEFAULT);

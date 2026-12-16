@@ -114,8 +114,9 @@ index ccfe9692baf06..9defb7dde8645 100644
  
      if (is_win) {
        ldflags += [
-@@ -1276,14 +1284,45 @@ config("disallow_unstable_features") {
-   rustflags = [ "-Zallow-features=" ]
+@@ -1336,15 +1344,46 @@ config("thinlto_optimize_none") {
+     }
+   }
  }
  
 -# The BUILDCONFIG file sets this config on targets by default, which means when
@@ -222,7 +223,7 @@ index ccfe9692baf06..9defb7dde8645 100644
      } else {
        ldflags = [ "-Wl,--lto-O" + lto_opt_level ]
      }
-@@ -1355,7 +1446,10 @@ config("compiler_cpu_abi") {
+@@ -1420,7 +1446,10 @@ config("compiler_cpu_abi") {
  # for particular Chromium code or for working around particular
  # compiler bugs (or the combination of the two).
  config("compiler_codegen") {
@@ -233,7 +234,7 @@ index ccfe9692baf06..9defb7dde8645 100644
 +  ]
    cflags = []
    ldflags = []
- 
+   rustflags = []
 @@ -2468,6 +2562,31 @@ config("no_incompatible_pointer_warnings") {
    }
  }

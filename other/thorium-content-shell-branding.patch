@@ -215,10 +215,10 @@ index 830f84198c02f..94a0f5ea026a6 100644
  # Use of this source code is governed by a BSD-style license that can be
  # found in the LICENSE file.
  
-@@ -2395,8 +2395,8 @@ test("content_browsertests") {
-     deps += [
+@@ -2418,8 +2418,8 @@ test("content_browsertests") {
        "//components/remote_cocoa/app_shim",
        "//third_party/ocmock",
+       "//ui/gfx:native_ui_types",
      ]
 -    data_deps += [ "//content/shell:content_shell" ]
 -    data += [ "$root_out_dir/Content Shell.app/" ]

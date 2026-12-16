@@ -1,0 +1,762 @@
+﻿diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
+index 14d29f0c7f338..ebd6d8cfcae1e 100644
+--- a/chrome/browser/ui/ui_features.cc
++++ b/chrome/browser/ui/ui_features.cc
+@@ -114,6 +114,8 @@ BASE_FEATURE(kKeyboardLockHeldEscExitsTabFullscreen,
+ BASE_FEATURE(kLinuxPerProfileAppId, base::FEATURE_DISABLED_BY_DEFAULT);
+ #endif
+ 
++BASE_FEATURE(kMergePinnedTabs, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ BASE_FEATURE(kTabStripDeclutter, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kTabStripDeclutterFollowUp, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE_PARAM(bool,
+diff --git a/chrome/browser/ui/ui_features.h b/chrome/browser/ui/ui_features.h
+index 88b4e1d7894c8..eb187cd17ba2f 100644
+--- a/chrome/browser/ui/ui_features.h
++++ b/chrome/browser/ui/ui_features.h
+@@ -65,6 +65,7 @@ BASE_DECLARE_FEATURE(kLinuxPerProfileAppId);
+ // All feature flags associated with Glow Up, apart from those in
+ // ui_base_features.h
+ BASE_DECLARE_FEATURE(kTabStripDeclutter);
++BASE_DECLARE_FEATURE(kMergePinnedTabs);
+ BASE_DECLARE_FEATURE(kTabStripDeclutterFollowUp);
+ BASE_DECLARE_FEATURE_PARAM(bool, kTabStripDeclutterActiveTabCloseHideEnabled);
+ BASE_DECLARE_FEATURE_PARAM(bool, kTabStripDeclutterInactiveTabCloseHideEnabled);
+diff --git a/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.cc b/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.cc
+index 0764524dec3ad..59fdd658b60b2 100644
+--- a/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.cc
++++ b/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.cc
+@@ -259,8 +259,13 @@ views::ScrollView* PinnedTabContainerView::GetScrollViewForContainer() const {
+   if (!collection_node_) {
+     return nullptr;
+   }
+-  return views::ScrollView::GetScrollViewForContents(
+-      const_cast<PinnedTabContainerView*>(this));
++  if (auto* scroll_view = views::ScrollView::GetScrollViewForContents(
++          const_cast<PinnedTabContainerView*>(this))) {
++    return scroll_view;
++  }
++  return parent() ? views::ScrollView::GetScrollViewForContents(
++                        const_cast<views::View*>(parent()))
++                  : nullptr;
+ }
+ 
+ void PinnedTabContainerView::SnapViewsToTargetLayout(
+diff --git a/chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.cc b/chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.cc
+index 22d7794517eac..66be6ee893488 100644
+--- a/chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.cc
+@@ -647,6 +647,32 @@ views::SizeBounds TabCollectionAnimatingLayoutManager::GetAvailableHostSize()
+         available_width = views::SizeBound(scroll_view->width());
+       }
+     }
++  } else if (host_view()->parent()) {
++    if (const auto* parent_scroll_view =
++            views::ScrollView::GetScrollViewForContents(
++                const_cast<views::View*>(host_view()->parent()))) {
++      views::SizeBound total_avail;
++      if (parent_scroll_view->parent()) {
++        const views::SizeBounds available_size =
++            parent_scroll_view->parent()->GetAvailableSize(parent_scroll_view);
++        if (available_size.width().is_bounded() &&
++            available_size.width().value() > 0) {
++          total_avail = available_size.width();
++        }
++      }
++      if (!total_avail.is_bounded()) {
++        const int viewport_width = parent_scroll_view->GetVisibleRect().width();
++        if (viewport_width > 0) {
++          total_avail = views::SizeBound(viewport_width);
++        } else if (parent_scroll_view->width() > 0) {
++          total_avail = views::SizeBound(parent_scroll_view->width());
++        }
++      }
++      if (total_avail.is_bounded()) {
++        available_width = views::SizeBound(
++            std::max(0, total_avail.value() - host_view()->x()));
++      }
++    }
+   } else if (!animate_host_size_ && host_view()->width() > 0) {
+     available_width = views::SizeBound(host_view()->width());
+   }
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view.cc b/chrome/browser/ui/views/tabs/common/tab_group_view.cc
+index 3728c4af42620..f51795e81dc8f 100644
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view.cc
+@@ -576,8 +576,14 @@ views::ScrollView* TabGroupView::GetScrollViewForContainer() const {
+   if (!collection_node_) {
+     return nullptr;
+   }
+-  return views::ScrollView::GetScrollViewForContents(
+-      const_cast<views::View*>(parent()));
++  if (auto* scroll_view = views::ScrollView::GetScrollViewForContents(
++          const_cast<views::View*>(parent()))) {
++    return scroll_view;
++  }
++  return (parent() && parent()->parent())
++             ? views::ScrollView::GetScrollViewForContents(
++                   const_cast<views::View*>(parent()->parent()))
++             : nullptr;
+ }
+ 
+ void TabGroupView::SnapViewsToTargetLayout(
+diff --git a/chrome/browser/ui/views/tabs/common/tab_strip_view.cc b/chrome/browser/ui/views/tabs/common/tab_strip_view.cc
+index 1d2fd1a1735eb..425bf2eb66d7a 100644
+--- a/chrome/browser/ui/views/tabs/common/tab_strip_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_strip_view.cc
+@@ -7,20 +7,18 @@
+ #include <algorithm>
+ 
+ #include "base/callback_list.h"
+-#include "base/check_deref.h"
+-#include "base/check_op.h"
++#include "base/command_line.h"
+ #include "base/functional/bind.h"
+ #include "base/location.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/scoped_multi_source_observation.h"
+ #include "base/time/time.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+-#include "chrome/browser/ui/tabs/features.h"
+ #include "chrome/browser/ui/tabs/horizontal_tab_strip_metrics.h"
+ #include "chrome/browser/ui/tabs/tab_group_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+@@ -34,7 +32,6 @@
+ #include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_strip_view_layout.h"
+ #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
+-#include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
+ #include "chrome/browser/ui/views/tabs/horizontal/horizontal_tab_strip_overflow_indicator_view.h"
+ #include "chrome/browser/ui/views/tabs/horizontal/tab_scroll_button_container.h"
+ #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
+@@ -54,6 +51,7 @@
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+ #include "ui/views/controls/scroll_view.h"
++#include "ui/views/layout/layout_manager_base.h"
+ #include "ui/views/layout/layout_types.h"
+ #include "ui/views/layout/proposed_layout.h"
+ #include "ui/views/view.h"
+@@ -228,7 +226,7 @@ class TabStripView::TargetViewsTracker : public views::ViewObserver {
+ 
+ TabStripView::TabStripView(RootTabCollectionNode* collection_node)
+     : orientation_(collection_node->orientation()),
+-      collection_node_(CHECK_DEREF(collection_node)),
++      collection_node_(collection_node),
+       are_separators_hidden_(ShouldHideSeparators()),
+       target_views_tracker_(
+           std::make_unique<TargetViewsTracker>(orientation_)) {
+@@ -277,6 +275,10 @@ TabStripView::TabStripView(RootTabCollectionNode* collection_node)
+   collection_node->set_remove_child_from_node(base::BindRepeating(
+       &TabStripView::RemoveScrollViewContents, base::Unretained(this)));
+ 
++  callback_subscriptions_.emplace_back(
++      collection_node_->RegisterWillDestroyCallback(base::BindOnce(
++          &TabStripView::ResetCollectionNode, base::Unretained(this))));
++
+   if (tab_scroll_button_container_) {
+     callback_subscriptions_.emplace_back(
+         tab_scroll_button_container_->AddVisibleChangedCallback(
+@@ -310,6 +312,10 @@ TabStripView::~TabStripView() {
+   }
+ }
+ 
++const TabStripCollectionController* TabStripView::GetController() const {
++  return collection_node_ ? collection_node_->GetController() : nullptr;
++}
++
+ void TabStripView::Layout(PassKey) {
+   LayoutSuperclass<views::View>(this);
+   UpdateScrollViewLayers();
+@@ -352,7 +358,11 @@ void TabStripView::OnMouseEntered(const ui::MouseEvent& event) {
+ }
+ 
+ void TabStripView::OnMouseExited(const ui::MouseEvent& event) {
++  if (!collection_node_) {
++    return;
++  }
++
+   scroll_hover_refresh_timer_.Stop();
+   if (TabHoverCardController* hover_card_controller =
+           collection_node_->GetController()->GetHoverCardController()) {
+     hover_card_controller->UpdateHoverCard(nullptr,
+@@ -354,8 +364,20 @@ void TabStripView::OnMouseExited(const ui::MouseEvent& event) {
+   }
+ }
+ 
++bool TabStripView::OnMouseWheel(const ui::MouseWheelEvent& event) {
++  if (unpinned_tabs_scroll_view_ && unpinned_tabs_scroll_view_->GetVisible() &&
++      unpinned_tabs_scroll_view_->IsHorizontalContentOverflowing()) {
++    return unpinned_tabs_scroll_view_->OnMouseWheel(event);
++  }
++  return views::View::OnMouseWheel(event);
++}
++
+ void TabStripView::OnWidgetActivationChanged(views::Widget* widget,
+                                              bool active) {
++  if (!collection_node_) {
++    return;
++  }
++
+   if (active &&
+       ui::AXPlatform::GetInstance().active_assistive_tech() ==
+           ui::AssistiveTech::kJaws &&
+@@ -393,17 +415,26 @@ void TabStripView::OnWidgetVisibilityChanged(views::Widget* widget,
+   if (visible && is_first_window_presentation_) {
+     is_first_window_presentation_ = false;
+     // Only scroll-in the active tab for the first window presentation.
+-    OnActiveTabChanged(collection_node_->GetController()->GetActiveTab());
++    if (collection_node_) {
++      OnActiveTabChanged(collection_node_->GetController()->GetActiveTab());
++    }
+   }
+ }
+ 
+ void TabStripView::OnWidgetBoundsChanged(views::Widget* widget,
+                                          const gfx::Rect& new_bounds) {
++  if (!collection_node_) {
++    return;
++  }
+   SynthesizeMouseMoveWithoutHoverCardUpdate(widget,
+                                             collection_node_->GetController());
+ }
+ 
+ void TabStripView::OnChildrenAdded(const tabs::TabCollectionNodes& handles) {
++  if (!collection_node_) {
++    return;
++  }
++
+   UpdateSeparatorVisibility();
+ 
+   const tabs::TabInterface* active_tab =
+@@ -418,13 +446,17 @@ void TabStripView::OnChildrenAdded(const tabs::TabCollectionNodes& handles) {
+ }
+ 
+ void TabStripView::OnChildrenRemoved() {
++  if (!collection_node_) {
++    return;
++  }
++
+   UpdateSeparatorVisibility();
+ }
+ 
+ void TabStripView::OnChildMoved(TabCollectionNode* moved_node) {
+   CHECK(moved_node);
+ 
+-  if (is_first_window_presentation_ ||
++  if (!collection_node_ || is_first_window_presentation_ ||
+       collection_node_->GetController()->GetDragHandler().IsDragging()) {
+     return;
+   }
+@@ -483,36 +515,31 @@ void TabStripView::OnChildMoved(TabCollectionNode* moved_node) {
+ }
+ 
+ void TabStripView::OnActiveTabChanged(const tabs::TabInterface* active_tab) {
+-  if (!active_tab) {
++  if (!collection_node_ || !active_tab || is_first_window_presentation_) {
++    return;
++  }
++
++  if (collection_node_->GetController()->GetDragHandler().IsDragging()) {
+     return;
+   }
+ 
+   // Expand group if the activated tab is within a collapsed group unless
+   // we are header dragging the collapsed group.
+-  TabStripCollectionController* const controller =
+-      collection_node_->GetController();
+-  const TabDragController* const drag_controller =
+-      controller->GetDragHandler().GetDragController();
+-  if (active_tab->GetGroup().has_value() &&
+-      (!drag_controller ||
+-       drag_controller->group_header_id() != active_tab->GetGroup())) {
++  if (active_tab->GetGroup().has_value()) {
+     const TabGroup* const tab_group =
+         active_tab->GetBrowserWindowInterface()
+             ->GetTabStripModel()
+             ->group_model()
+             ->GetTabGroup(active_tab->GetGroup().value());
+     if (tab_group && tab_group->visual_data()->is_collapsed()) {
+-      controller->ToggleTabGroupCollapsedState(
++      collection_node_->GetController()->ToggleTabGroupCollapsedState(
+           tab_group, ToggleTabGroupCollapsedStateOrigin::kTabsSelected);
+     }
+   }
+ 
+-  if (!is_first_window_presentation_ &&
+-      !controller->GetDragHandler().IsDragging()) {
+-    TabCollectionNode* activated_node =
+-        collection_node_->GetNodeForHandle(active_tab->GetHandle());
+-    CHECK(activated_node);
+-    ScrollToFitViews(activated_node->view(), nullptr);
+-  }
++  TabCollectionNode* activated_node =
++      collection_node_->GetNodeForHandle(active_tab->GetHandle());
++  CHECK(activated_node);
++  ScrollToFitViews(activated_node->view(), nullptr);
+ }
+ 
+@@ -523,6 +550,6 @@ void TabStripView::OnTabDragEnded() {
+ void TabStripView::ScrollToFitTabs(const tabs::TabInterface* active_tab,
+                                    const tabs::TabInterface* new_tab) {
+-  if (!active_tab && !new_tab) {
++  if (!collection_node_ || (!active_tab && !new_tab)) {
+     return;
+   }
+ 
+@@ -558,6 +585,15 @@ void TabStripView::ScrollToFitViews(views::View* view1, views::View* view2) {
+     }
+   }
+ 
++  if (IsMergePinnedTabsEnabled()) {
++    if (has_pinned || has_unpinned) {
++      unpinned_tabs_scroll_view_->RegisterPostLayoutCallback(base::BindRepeating(
++          &TabStripView::EnsureViewsVisibleInViewportPostLayout,
++          base::Unretained(this)));
++    }
++    return;
++  }
++
+   if (has_pinned) {
+     pinned_tabs_scroll_view_->RegisterPostLayoutCallback(base::BindRepeating(
+         &TabStripView::EnsureViewsVisibleInViewportPostLayout,
+@@ -727,51 +763,163 @@ bool TabStripView::IsPositionInWindowCaption(const gfx::Point& point) {
+   return true;
+ }
+ 
++namespace {
++
++class MergedTabsContentsLayout : public views::LayoutManagerBase {
++ public:
++  MergedTabsContentsLayout() = default;
++  ~MergedTabsContentsLayout() override = default;
++
++  gfx::Size GetMinimumSize(const views::View* host) const override {
++    const int height = TabStyle::Get()->GetStandardHeight();
++    int pinned_min = 0;
++    int unpinned_min = 0;
++    for (const views::View* child : host->children()) {
++      if (!child->GetVisible()) {
++        continue;
++      }
++      if (views::IsViewClass<PinnedTabContainerView>(child)) {
++        pinned_min = child->GetMinimumSize().width();
++      } else if (views::IsViewClass<UnpinnedTabContainerView>(child)) {
++        unpinned_min = child->GetMinimumSize().width();
++      }
++    }
++    const int overlap = (pinned_min > 0 && unpinned_min > 0)
++                            ? TabStyle::Get()->GetTabOverlap()
++                            : 0;
++    return gfx::Size(std::max(0, pinned_min + unpinned_min - overlap), height);
++  }
++
++ protected:
++  views::ProposedLayout CalculateProposedLayout(
++      const views::SizeBounds& size_bounds) const override {
++    views::ProposedLayout layouts;
++    const int height = TabStyle::Get()->GetStandardHeight();
++    views::View* pinned = nullptr;
++    views::View* unpinned = nullptr;
++    for (views::View* child : host_view()->children()) {
++      if (views::IsViewClass<PinnedTabContainerView>(child)) {
++        pinned = child;
++      } else if (views::IsViewClass<UnpinnedTabContainerView>(child)) {
++        unpinned = child;
++      }
++    }
++
++    const int pinned_w =
++        (pinned && pinned->GetVisible()) ? pinned->GetPreferredSize({}).width() : 0;
++    const int overlap_if_pinned = pinned_w > 0 ? TabStyle::Get()->GetTabOverlap() : 0;
++    const int unpinned_x = std::max(0, pinned_w - overlap_if_pinned);
++    const views::SizeBounds unpinned_bounds =
++        size_bounds.width().is_bounded()
++            ? views::SizeBounds(
++                  std::max(0, size_bounds.width().value() - unpinned_x), height)
++            : views::SizeBounds();
++    const int unpinned_pref_w =
++        (unpinned && unpinned->GetVisible())
++            ? unpinned->GetPreferredSize(unpinned_bounds).width()
++            : 0;
++    const int overlap = (pinned_w > 0 && unpinned_pref_w > 0)
++                            ? TabStyle::Get()->GetTabOverlap()
++                            : 0;
++
++    if (pinned) {
++      layouts.child_layouts.emplace_back(
++          pinned, pinned->GetVisible(), gfx::Rect(0, 0, pinned_w, height),
++          views::SizeBounds(pinned_w, height));
++    }
++
++    const int final_unpinned_x = pinned_w > 0 ? std::max(0, pinned_w - overlap) : 0;
++
++    if (unpinned) {
++      layouts.child_layouts.emplace_back(
++          unpinned, unpinned->GetVisible(),
++          gfx::Rect(final_unpinned_x, 0, unpinned_pref_w, height),
++          views::SizeBounds(unpinned_pref_w, height));
++    }
++
++    layouts.host_size =
++        gfx::Size(std::max(pinned_w, final_unpinned_x + unpinned_pref_w), height);
++    return layouts;
++  }
++};
++
++}  // namespace
++
++bool TabStripView::IsMergePinnedTabsEnabled() const {
++  return orientation_ == TabStripOrientation::kHorizontal &&
++         (base::FeatureList::IsEnabled(features::kMergePinnedTabs) ||
++          base::CommandLine::ForCurrentProcess()->HasSwitch(
++              "merge-pinned-tabs"));
++}
++
++views::View* TabStripView::EnsureMergedTabsContents() {
++  if (!merged_tabs_contents_) {
++    auto wrapper = std::make_unique<views::View>();
++    wrapper->SetLayoutManager(std::make_unique<MergedTabsContentsLayout>());
++    merged_tabs_contents_ =
++        unpinned_tabs_scroll_view_->SetContents(std::move(wrapper));
++    UpdateScrollViewViewportClip(unpinned_tabs_scroll_view_);
++  }
++  return merged_tabs_contents_;
++}
++
+ views::View* TabStripView::AddScrollViewContents(
+     std::unique_ptr<views::View> view) {
++  if (IsMergePinnedTabsEnabled()) {
++    views::View* contents = EnsureMergedTabsContents();
++    if (auto* container =
++            views::AsViewClass<UnpinnedTabContainerView>(view.get())) {
++      unpinned_tabs_container_view_ = container;
++      return contents->AddChildView(std::move(view));
++    }
++    auto* container = views::AsViewClass<PinnedTabContainerView>(view.get());
++    CHECK(container);
++    pinned_tabs_container_view_ = container;
++    return contents->AddChildViewAt(std::move(view), 0);
++  }
+   if (auto* container =
+           views::AsViewClass<UnpinnedTabContainerView>(view.get())) {
+-    CHECK(!unpinned_tabs_container_view_);
+     unpinned_tabs_container_view_ = container;
+-    if (orientation_ == TabStripOrientation::kHorizontal) {
+-      unpinned_leading_edge_paint_scheduled_subscription_ =
+-          container->RegisterLeadingEdgePaintScheduledCallback(
+-              base::BindRepeating(
+-                  &TabStripView::SchedulePaintPinnedTrailingSeparator,
+-                  base::Unretained(this)));
+-    }
+-    views::View* const added =
+-        unpinned_tabs_scroll_view_->SetContents(std::move(view));
+-    UpdateScrollViewViewportClip(unpinned_tabs_scroll_view_);
+-    return added;
++    views::View* const added =
++        unpinned_tabs_scroll_view_->SetContents(std::move(view));
++    UpdateScrollViewViewportClip(unpinned_tabs_scroll_view_);
++    return added;
+   }
+   // `view` should only ever be UnpinnedTabContainerView or
+   // PinnedTabContainerView.
+   auto* container = views::AsViewClass<PinnedTabContainerView>(view.get());
+   CHECK(container);
+-  CHECK(!pinned_tabs_container_view_);
+   pinned_tabs_container_view_ = container;
+   views::View* const added =
+       pinned_tabs_scroll_view_->SetContents(std::move(view));
+   UpdateScrollViewViewportClip(pinned_tabs_scroll_view_);
+   return added;
+ }
+ 
+ void TabStripView::RemoveScrollViewContents(views::View* view) {
+   CHECK(view);
+   CHECK(view->parent());
++  if (merged_tabs_contents_) {
++    if (views::IsViewClass<UnpinnedTabContainerView>(view)) {
++      unpinned_tabs_container_view_ = nullptr;
++      merged_tabs_contents_->RemoveChildViewT(view);
++      return;
++    }
++    if (views::IsViewClass<PinnedTabContainerView>(view)) {
++      pinned_tabs_container_view_ = nullptr;
++      merged_tabs_contents_->RemoveChildViewT(view);
++      return;
++    }
++  }
+   CHECK(view->parent()->layer());
+   if (views::IsViewClass<UnpinnedTabContainerView>(view)) {
+-    CHECK_EQ(view, unpinned_tabs_container_view_);
+-    unpinned_leading_edge_paint_scheduled_subscription_ = {};
+     view->parent()->layer()->SetClipRect(gfx::Rect());
+     unpinned_tabs_container_view_ = nullptr;
+     unpinned_tabs_scroll_view_->SetContents(nullptr);
+     return;
+   }
+   if (views::IsViewClass<PinnedTabContainerView>(view)) {
+-    CHECK_EQ(view, pinned_tabs_container_view_);
+     view->parent()->layer()->SetClipRect(gfx::Rect());
+     pinned_tabs_container_view_ = nullptr;
+     pinned_tabs_scroll_view_->SetContents(nullptr);
+     return;
+@@ -773,6 +920,7 @@ void TabStripView::RemoveScrollViewContents(views::View* view) {
+ void TabStripView::SetScrollViewProperties(views::ScrollView* scroll_view) {
+   scroll_view->SetUseContentsPreferredSize(true);
+   scroll_view->SetBackgroundColor(std::nullopt);
++  CHECK(collection_node_);
+   if (orientation_ == TabStripOrientation::kVertical) {
+     scroll_view->SetHorizontalScrollBarMode(
+         views::ScrollView::ScrollBarMode::kDisabled);
+@@ -838,9 +986,18 @@ void TabStripView::SetScrollViewProperties(views::ScrollView* scroll_view) {
+           &TabStripView::OnContentsScrolled, base::Unretained(this))));
+ }
+ 
++void TabStripView::ResetCollectionNode() {
++  collection_node_ = nullptr;
++  if (tab_scroll_button_container_) {
++    tab_scroll_button_container_->SetScrollView(nullptr);
++  }
++  pref_change_registrar_.Reset();
++}
++
+ PrefService* TabStripView::GetPrefs() const {
+   BrowserView* browser_view =
+-      collection_node_->GetController()->GetBrowserView();
++      collection_node_ ? collection_node_->GetController()->GetBrowserView()
++                       : nullptr;
+   if (!browser_view || !browser_view->browser()) {
+     return nullptr;
+   }
+@@ -856,7 +1013,8 @@ void TabStripView::EnsureViewsVisibleInViewportPostLayout(
+   // Guard against views being removed from the tree between frames. Dragging a
+   // view out of the visible bounds will also trigger a scroll naturally.
+   if (!target_views_tracker_ || target_views_tracker_->empty() ||
+-      collection_node_->GetController()->GetDragHandler().IsDragging()) {
++      (collection_node_ &&
++       collection_node_->GetController()->GetDragHandler().IsDragging())) {
+     EnableOverflowVisuals(scroll_view);
+     return;
+   }
+@@ -1212,6 +1310,10 @@ void TabStripView::OnContentsScrolled() {
+ }
+ 
+ void TabStripView::HideHoverCardOnScroll() {
++  if (!collection_node_) {
++    return;
++  }
++
+   if (TabHoverCardController* hover_card_controller =
+           collection_node_->GetController()->GetHoverCardController()) {
+     hover_card_controller->UpdateHoverCard(nullptr,
+@@ -1170,13 +1326,14 @@ void TabStripView::OnScrollButtonsVisibilityChanged() {
+   // Only scroll to the active tab if a scroll request isn't already pending
+   // (e.g. from adding or activating a tab) to avoid overwriting any tracked
+   // secondary target view.
+-  if (tab_scroll_button_container_->GetVisible() &&
++  if (collection_node_ && tab_scroll_button_container_->GetVisible() &&
+       target_views_tracker_->empty()) {
+     ScrollToFitTabs(collection_node_->GetController()->GetActiveTab(), nullptr);
+   }
+ }
+ 
+ bool TabStripView::ShouldHideSeparators() const {
++  CHECK(collection_node_);
+   return orientation_ == TabStripOrientation::kHorizontal &&
+          features::IsTabStripDeclutterEnabled() &&
+          collection_node_->GetController()->GetTabCount() >=
+@@ -1196,34 +1353,5 @@ void TabStripView::UpdateSeparatorVisibility() {
+   unpinned_tabs_container_view_->SchedulePaint();
+ }
+ 
+-void TabStripView::SchedulePaintPinnedTrailingSeparator() {
+-  CHECK_EQ(orientation_, TabStripOrientation::kHorizontal);
+-  if (tabs::IsNewHorizontalPinnedTabStylingEnabled() ||
+-      ShouldHideSeparators()) {
+-    return;
+-  }
+-  TabCollectionNode* const pinned_node =
+-      collection_node_->GetChildNodeOfType(TabCollectionNode::Type::PINNED);
+-  if (!pinned_node || pinned_node->children().empty()) {
+-    return;
+-  }
+-  // Schedule paint on the last pinned tab view's trailing overlap rather than
+-  // the container's trailing edge: overflowing pinned containers add
+-  // `tab_overlap / 2` padding, and `last_view` may temporarily paint to its own
+-  // layer during animations.
+-  TabCollectionNode* last_pinned = pinned_node->children().back().get();
+-  if (last_pinned->type() == TabCollectionNode::Type::SPLIT &&
+-      !last_pinned->children().empty()) {
+-    last_pinned = last_pinned->children().back().get();
+-  }
+-  views::View& last_view = CHECK_DEREF(last_pinned->view());
+-  const int strip_width =
+-      std::min(TabStyle::Get()->GetTabOverlap(), last_view.width());
+-  if (strip_width > 0 && last_view.height() > 0) {
+-    last_view.SchedulePaintInRect(last_view.GetMirroredRect(gfx::Rect(
+-        last_view.width() - strip_width, 0, strip_width, last_view.height())));
+-  }
+-}
+-
+ BEGIN_METADATA(TabStripView)
+ END_METADATA
+diff --git a/chrome/browser/ui/views/tabs/common/tab_strip_view.h b/chrome/browser/ui/views/tabs/common/tab_strip_view.h
+index 33faad701921a..b7dc34a37b5ef 100644
+--- a/chrome/browser/ui/views/tabs/common/tab_strip_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_strip_view.h
+@@ -6,8 +6,7 @@
+ #define CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_STRIP_VIEW_H_
+ 
+ #include "base/memory/raw_ptr.h"
+-#include "base/memory/raw_ref.h"
+ #include "base/scoped_observation.h"
+ #include "base/timer/timer.h"
+ #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
+ #include "components/prefs/pref_change_registrar.h"
+@@ -20,6 +19,7 @@ class HorizontalTabStripOverflowIndicatorView;
+ class PrefService;
+ class RootTabCollectionNode;
+ class TabCollectionNode;
++class TabStripCollectionController;
+ class PinnedTabContainerView;
+ class UnpinnedTabContainerView;
+ class TabScrollButtonContainer;
+@@ -48,6 +48,8 @@ class TabStripView final : public views::View,
+   TabStripView& operator=(const TabStripView&) = delete;
+   ~TabStripView() override;
+ 
++  const TabStripCollectionController* GetController() const;
++
+   views::Separator* GetTabsSeparator() const { return tabs_separator_; }
+ 
+   PinnedTabContainerView* GetPinnedTabsContainer() const;
+@@ -85,6 +87,7 @@ class TabStripView final : public views::View,
+   void RemovedFromWidget() override;
+   void OnMouseEntered(const ui::MouseEvent& event) override;
+   void OnMouseExited(const ui::MouseEvent& event) override;
++  bool OnMouseWheel(const ui::MouseWheelEvent& event) override;
+   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
+ 
+   // views::WidgetObserver:
+@@ -130,6 +133,7 @@ class TabStripView final : public views::View,
+   views::View* AddScrollViewContents(std::unique_ptr<views::View> view);
+   void RemoveScrollViewContents(views::View* view);
+   void SetScrollViewProperties(views::ScrollView* scroll_view);
++  void ResetCollectionNode();
+ 
+   // Scrolls the scroll view(s) to ensure that the specified target tabs/views
+   // are visible within the viewport.
+@@ -175,7 +179,8 @@ class TabStripView final : public views::View,
+   void OnScrollButtonsVisibilityChanged();
+   bool ShouldHideSeparators() const;
+   void UpdateSeparatorVisibility();
+-  void SchedulePaintPinnedTrailingSeparator();
++  bool IsMergePinnedTabsEnabled() const;
++  views::View* EnsureMergedTabsContents();
+ 
+   PrefService* GetPrefs() const;
+ 
+@@ -183,7 +188,7 @@ class TabStripView final : public views::View,
+ 
+   PrefChangeRegistrar pref_change_registrar_;
+   const TabStripOrientation orientation_;
+-  const raw_ref<RootTabCollectionNode> collection_node_;
++  raw_ptr<RootTabCollectionNode> collection_node_ = nullptr;
+   raw_ptr<views::ScrollView> pinned_tabs_scroll_view_ = nullptr;
+   raw_ptr<PinnedTabContainerView> pinned_tabs_container_view_ = nullptr;
+   raw_ptr<HorizontalTabStripOverflowIndicatorView>
+@@ -192,6 +197,7 @@ class TabStripView final : public views::View,
+       pinned_right_overflow_indicator_ = nullptr;
+   raw_ptr<views::Separator> tabs_separator_ = nullptr;
+   raw_ptr<views::ScrollView> unpinned_tabs_scroll_view_ = nullptr;
++  raw_ptr<views::View> merged_tabs_contents_ = nullptr;
+   raw_ptr<UnpinnedTabContainerView> unpinned_tabs_container_view_ = nullptr;
+   raw_ptr<HorizontalTabStripOverflowIndicatorView>
+       unpinned_left_overflow_indicator_ = nullptr;
+@@ -234,10 +239,8 @@ class TabStripView final : public views::View,
+       unpinned_tab_scrollable_state_recorder_;
+ 
+   base::CallbackListSubscription node_destroyed_subscription_;
+-  base::CallbackListSubscription
+-      unpinned_leading_edge_paint_scheduled_subscription_;
+   std::vector<base::CallbackListSubscription> callback_subscriptions_;
+ 
+   base::OneShotTimer scroll_hover_refresh_timer_;
+ 
+   base::ScopedObservation<views::Widget, views::WidgetObserver>
+diff --git a/chrome/browser/ui/views/tabs/common/tab_strip_view_layout.cc b/chrome/browser/ui/views/tabs/common/tab_strip_view_layout.cc
+index 5843f08995491..d41b767b2972b 100644
+--- a/chrome/browser/ui/views/tabs/common/tab_strip_view_layout.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_strip_view_layout.cc
+@@ -207,16 +207,23 @@ views::ProposedLayout TabStripViewLayout::CalculateHorizontalLayout(
+ 
+   if (available_width.is_bounded()) {
+     int available_unpinned_width = std::max(available_width.value() - x, 0);
+-    const int min_unpinned_width =
++    int min_unpinned_width =
+         unpinned_container
+             ? std::min(unpinned_container->GetMinimumSize().width(),
+                        unpinned_preferred_width)
+             : 0;
++    if (tab_strip_view->IsMergePinnedTabsEnabled() &&
++        unpinned_tabs_scroll_view && unpinned_tabs_scroll_view->contents()) {
++      min_unpinned_width = std::min(
++          unpinned_tabs_scroll_view->contents()->GetMinimumSize().width(),
++          unpinned_preferred_width);
++    }
+ 
+     // If placing the unpinned scroll view into the available space causes an
+     // overflow, reserve space for the scroll buttons and overflow padding.
+     const bool will_overflow_without_scroll_buttons =
+-        unpinned_container && available_unpinned_width < min_unpinned_width;
++        (unpinned_container || tab_strip_view->IsMergePinnedTabsEnabled()) &&
++        available_unpinned_width < min_unpinned_width;
+     const bool is_scroll_buttons_pinned =
+         tab_strip_view->IsTabScrollButtonsPinned();
+     if (has_unpinned && will_overflow_without_scroll_buttons &&
+diff --git a/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc b/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
+index e5a2eab4bd0db..0bc451ac3a19a 100644
+--- a/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
++++ b/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
+@@ -559,8 +559,13 @@ views::ScrollView* UnpinnedTabContainerView::GetScrollViewForContainer() const {
+   if (!collection_node_) {
+     return nullptr;
+   }
+-  return views::ScrollView::GetScrollViewForContents(
+-      const_cast<UnpinnedTabContainerView*>(this));
++  if (auto* scroll_view = views::ScrollView::GetScrollViewForContents(
++          const_cast<UnpinnedTabContainerView*>(this))) {
++    return scroll_view;
++  }
++  return parent() ? views::ScrollView::GetScrollViewForContents(
++                        const_cast<views::View*>(parent()))
++                  : nullptr;
+ }
+ 
+ void UnpinnedTabContainerView::SnapViewsToTargetLayout(
+diff --git a/chrome/browser/ui/views/tabs/horizontal/horizontal_tab_closing_helper.cc b/chrome/browser/ui/views/tabs/horizontal/horizontal_tab_closing_helper.cc
+index ebae146735479..db3a260033042 100644
+--- a/chrome/browser/ui/views/tabs/horizontal/horizontal_tab_closing_helper.cc
++++ b/chrome/browser/ui/views/tabs/horizontal/horizontal_tab_closing_helper.cc
+@@ -386,8 +386,13 @@ bool HorizontalTabClosingHelper::IsLastVisibleUnpinnedChild(
+ 
+ bool HorizontalTabClosingHelper::IsUnpinnedContainerOverflowing() const {
+   if (UnpinnedTabContainerView* unpinned_container = GetUnpinnedContainer()) {
+-    if (const auto* scroll_view =
+-            views::ScrollView::GetScrollViewForContents(unpinned_container)) {
++    const auto* scroll_view =
++        views::ScrollView::GetScrollViewForContents(unpinned_container);
++    if (!scroll_view && unpinned_container->parent()) {
++      scroll_view = views::ScrollView::GetScrollViewForContents(
++          unpinned_container->parent());
++    }
++    if (scroll_view) {
+       return scroll_view->IsHorizontalContentOverflowing();
+     }
+   }

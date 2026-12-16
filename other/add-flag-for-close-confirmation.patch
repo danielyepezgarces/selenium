@@ -17,15 +17,19 @@ diff --git a/chrome/browser/ui/unload_controller.cc b/chrome/browser/ui/unload_c
 index e359e9cc62b7e..056952e849a8b 100644
 --- a/chrome/browser/ui/unload_controller.cc
 +++ b/chrome/browser/ui/unload_controller.cc
-@@ -5,7 +5,9 @@
+@@ -5,11 +5,13 @@
  #include "chrome/browser/ui/unload_controller.h"
  
  #include <algorithm>
 +#include <string>
+ #include <utility>
  
+ #include "base/auto_reset.h"
 +#include "base/command_line.h"
+ #include "base/feature_list.h"
  #include "base/functional/bind.h"
  #include "base/location.h"
+ #include "base/metrics/histogram_functions.h"
  #include "base/task/single_thread_task_runner.h"
 @@ -50,6 +52,13 @@
  #include "content/public/browser/render_view_host.h"
@@ -67,7 +71,7 @@ index e359e9cc62b7e..056952e849a8b 100644
    }
  
    DCHECK(!warn_before_closing_callback_)
-@@ -1157,6 +1170,43 @@ bool UnloadController::CanCloseWithInProgressDownloads() {
+@@ -1157,5 +1170,42 @@ bool UnloadController::CanCloseWithInProgressDownloads() {
    return false;
  }
  
@@ -108,9 +112,8 @@ index e359e9cc62b7e..056952e849a8b 100644
 +  return false;
 +}
 +
- base::WeakPtr<UnloadController> UnloadController::GetWeakPtr() {
-   return weak_factory_.GetWeakPtr();
- }
+ void UnloadController::SetUnloadBatchCallbackForTesting(
+     UnloadBatchCallbackForTesting callback) {
 @@ -1188,6 +1238,21 @@ void UnloadController::InProgressDownloadResponse(bool cancel_downloads) {
    chrome::ShowDownloads(browser_);
  }
@@ -145,16 +148,15 @@ index e8dac602beb8c..b661e0767b72f 100644
  #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
  #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
  
-@@ -275,6 +276,9 @@ class UnloadController : public WebContentsCollection::Observer,
+@@ -276,5 +277,8 @@ class UnloadController : public WebContentsCollection::Observer,
    // Returns true if the window can close, false otherwise.
    bool CanCloseWithInProgressDownloads();
  
 +  // Returns whether the window may close under the close-confirmation mode.
 +  bool CanCloseWithMultipleTabs();
 +
-   base::WeakPtr<UnloadController> GetWeakPtr();
- 
-  private:
+   // Invoked after each parallel dispatch batch with the number of tabs
+   // ClosePage() was dispatched to and the number still in flight afterwards.
 @@ -294,6 +298,8 @@ class UnloadController : public WebContentsCollection::Observer,
    // downloads running.
    void InProgressDownloadResponse(bool cancel_downloads);

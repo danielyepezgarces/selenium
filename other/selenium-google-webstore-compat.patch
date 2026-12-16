@@ -1,0 +1,210 @@
+diff --git a/chrome/common/google_url_loader_throttle.cc b/chrome/common/google_url_loader_throttle.cc
+index 9c53ad36ac591..979e38f1c988d 100644
+--- a/chrome/common/google_url_loader_throttle.cc
++++ b/chrome/common/google_url_loader_throttle.cc
+@@ -11,7 +11,9 @@
+ #include "base/functional/bind.h"
+ #include "base/functional/callback.h"
+ #include "base/metrics/histogram_macros.h"
++#include "base/strings/string_util.h"
+ #include "base/time/time.h"
++#include "net/base/net_errors.h"
+ #include "build/build_config.h"
+ #include "chrome/common/renderer_configuration.mojom.h"
+ #include "components/google/core/common/google_util.h"
+@@ -174,6 +176,12 @@ void GoogleURLLoaderThrottle::DetachFromCurrentSequence() {}
+ void GoogleURLLoaderThrottle::WillStartRequest(
+     network::ResourceRequest* request,
+     bool* defer) {
++  if (request->url.SchemeIsHTTPOrHTTPS() &&
++      request->url.host() == "ogs.google.com" &&
++      base::StartsWith(request->url.path(), "/widget/callout")) {
++    delegate_->CancelWithError(net::ERR_BLOCKED_BY_CLIENT);
++    return;
++  }
+   if (dynamic_params_->force_safe_search) {
+     GURL new_url;
+     safe_search_api::ForceGoogleSafeSearch(request->url, &new_url);
+diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
+index afd1e4c4d2a88..8be65288d5e94 100644
+--- a/components/embedder_support/user_agent_utils.cc
++++ b/components/embedder_support/user_agent_utils.cc
+@@ -164,6 +164,8 @@ const blink::UserAgentBrandList GetUserAgentBrandList(
+   std::optional<std::string> brand;
+ #if !BUILDFLAG(CHROMIUM_BRANDING)
+   brand = version_info::GetProductName();
++#else
++  brand = "Google Chrome";
+ #endif
+ 
+   std::string brand_version =
+@@ -525,9 +527,11 @@ blink::UserAgentBrandList GenerateBrandVersionList(
+ 
+   blink::UserAgentBrandList brand_version_list = {std::move(greasey_bv),
+                                                   std::move(chromium_bv)};
+-  if (brand) {
+-    brand_version_list.emplace_back(brand.value(), version);
++  if (!brand || brand->empty() || *brand == "Chromium" ||
++      *brand == "Selenium" || *brand == "Thorium") {
++    brand = "Google Chrome";
+   }
++  brand_version_list.emplace_back(brand.value(), version);
+   if (additional_brand_version) {
+     brand_version_list.emplace_back(additional_brand_version.value());
+   }
+@@ -650,27 +654,21 @@ blink::UserAgentMetadata GetUserAgentMetadata(bool only_low_entropy_ch) {
+   // to populate and send only the low entropy client hints.
+   // Notes: Sending low entropy hints with empty values may cause requests being
+   // blocked by web application firewall software, etc.
+-  std::optional<std::string> custom_ua = GetUserAgentFromCommandLine();
+-  if (custom_ua.has_value()) {
+-    return base::FeatureList::IsEnabled(blink::features::kUACHOverrideBlank)
+-               ? blink::UserAgentMetadata()
+-               : metadata;
+-  }
+-
+-  if (only_low_entropy_ch) {
+-    return metadata;
++  if (!only_low_entropy_ch) {
++    // Populate high entropy client hints before checking command-line custom UA
++    // so Google / Chrome Web Store requests never receive an empty
++    // `Sec-CH-UA-Full-Version-List` when `--user-agent` is active.
++    metadata.brand_full_version_list =
++        GetUserAgentBrandFullVersionListInternal(std::nullopt);
++    metadata.full_version = std::string(version_info::GetVersionNumber());
++    metadata.architecture = GetCpuArchitecture();
++    metadata.model = BuildModelInfo();
++    metadata.form_factors = GetFormFactorsClientHint(metadata, metadata.mobile);
++    metadata.bitness = GetCpuBitness();
++    metadata.wow64 = IsWoW64();
++    metadata.platform_version = GetPlatformVersion();
+   }
+ 
+-  // High entropy client hints.
+-  metadata.brand_full_version_list =
+-      GetUserAgentBrandFullVersionListInternal(std::nullopt);
+-  metadata.full_version = std::string(version_info::GetVersionNumber());
+-  metadata.architecture = GetCpuArchitecture();
+-  metadata.model = BuildModelInfo();
+-  metadata.form_factors = GetFormFactorsClientHint(metadata, metadata.mobile);
+-  metadata.bitness = GetCpuBitness();
+-  metadata.wow64 = IsWoW64();
+-  metadata.platform_version = GetPlatformVersion();
+   return metadata;
+ }
+ 
+diff --git a/content/browser/client_hints/client_hints.cc b/content/browser/client_hints/client_hints.cc
+index e6dac69686697..80fd6c916c37d 100644
+--- a/content/browser/client_hints/client_hints.cc
++++ b/content/browser/client_hints/client_hints.cc
+@@ -595,9 +595,27 @@ struct ClientHintsExtendedData {
+   std::unique_ptr<network::PermissionsPolicy> permissions_policy;
+ };
+ 
++bool IsGoogleWebstoreOrGoogleOrigin(const url::Origin& origin) {
++  if (origin.scheme() != url::kHttpsScheme) {
++    return false;
++  }
++  const std::string& host = origin.host();
++  return host == "chromewebstore.google.com" || host == "chrome.google.com" ||
++         host == "google.com" ||
++         base::EndsWith(host, ".google.com", base::CompareCase::SENSITIVE);
++}
++
+ bool IsClientHintEnabled(const ClientHintsExtendedData& data,
+                          WebClientHintsType type) {
+-  return blink::IsClientHintSentByDefault(type) || data.hints.IsEnabled(type);
++  if (blink::IsClientHintSentByDefault(type) || data.hints.IsEnabled(type)) {
++    return true;
++  }
++  if ((type == WebClientHintsType::kUAFullVersionList ||
++       type == WebClientHintsType::kUAFullVersion) &&
++      IsGoogleWebstoreOrGoogleOrigin(data.resource_origin)) {
++    return true;
++  }
++  return false;
+ }
+ 
+ bool IsClientHintAllowed(const ClientHintsExtendedData& data,
+@@ -707,6 +725,11 @@ void UpdateNavigationRequestClientUaHeadersImpl(
+     disable_due_to_custom_ua = !ua_metadata.has_value();
+   }
+ 
++  if (disable_due_to_custom_ua &&
++      IsGoogleWebstoreOrGoogleOrigin(data.resource_origin)) {
++    disable_due_to_custom_ua = false;
++  }
++
+   if (!disable_due_to_custom_ua) {
+     if (!ua_metadata.has_value())
+       ua_metadata = delegate->GetUserAgentMetadata();
+diff --git a/extensions/browser/api/web_request/web_request_api_helpers.cc b/extensions/browser/api/web_request/web_request_api_helpers.cc
+index f4d3f46515bd5..3451d2e0e31bf 100644
+--- a/extensions/browser/api/web_request/web_request_api_helpers.cc
++++ b/extensions/browser/api/web_request/web_request_api_helpers.cc
+@@ -1194,6 +1194,26 @@ void MergeOnBeforeSendHeadersResponses(
+   DCHECK(matched_dnr_actions);
+   *request_headers_modified = false;
+ 
++  const bool protect_webstore_client_hints =
++      request.url.SchemeIs(url::kHttpsScheme) &&
++      (request.url.host() == "chromewebstore.google.com" ||
++       request.url.host() == "chrome.google.com");
++  std::vector<std::pair<std::string, std::string>> saved_webstore_ch_headers;
++  if (protect_webstore_client_hints) {
++    static constexpr const char* kProtectedClientHintHeaders[] = {
++        "sec-ch-ua",
++        "sec-ch-ua-full-version-list",
++        "sec-ch-ua-full-version",
++        "sec-ch-ua-mobile",
++        "sec-ch-ua-platform",
++    };
++    for (const char* ch_name : kProtectedClientHintHeaders) {
++      if (auto val = request_headers->GetHeader(ch_name)) {
++        saved_webstore_ch_headers.emplace_back(ch_name, std::move(*val));
++      }
++    }
++  }
++
+   std::map<std::string_view, std::vector<DNRHeaderAction>> dnr_header_actions;
+   for (const auto& action : *request.dnr_actions) {
+     bool headers_modified_for_action =
+@@ -1350,6 +1370,15 @@ void MergeOnBeforeSendHeadersResponses(
+   // Currently, conflicts are ignored while merging cookies.
+   MergeCookiesInOnBeforeSendHeadersResponses(request.url, deltas,
+                                              request_headers);
++
++  if (protect_webstore_client_hints && !saved_webstore_ch_headers.empty()) {
++    for (const auto& [ch_name, ch_val] : saved_webstore_ch_headers) {
++      if (!request_headers->HasHeader(ch_name)) {
++        request_headers->SetHeader(ch_name, ch_val);
++        removed_headers->erase(ch_name);
++      }
++    }
++  }
+ }
+ 
+ // Retrieves all cookies from |override_response_headers|.
+diff --git a/extensions/browser/api/webstore_private/webstore_private_api.cc b/extensions/browser/api/webstore_private/webstore_private_api.cc
+index cfc19b7d9fbbd..df9513ffcef04 100644
+--- a/extensions/browser/api/webstore_private/webstore_private_api.cc
++++ b/extensions/browser/api/webstore_private/webstore_private_api.cc
+@@ -1639,6 +1639,10 @@ void WebstorePrivateShouldShowEnterprisePromotionBannerFunction::
+ 
+ ExtensionFunction::ResponseAction
+ WebstorePrivateShouldShowEnterprisePromotionBannerFunction::Run() {
++  return RespondNow(WithArguments(api::webstore_private::ToString(
++      WebstorePromotionBannerPrefToApiResult(
++          enterprise::PromotionType::kUnspecified))));
++#if 0
+   PrefService* prefs = user_prefs::UserPrefs::Get(browser_context());
+   // To reduce server requests, use cache result if it is valid.
+   const base::Time expiration_time =
+@@ -1685,6 +1689,7 @@ WebstorePrivateShouldShowEnterprisePromotionBannerFunction::Run() {
+       this));
+ 
+   return RespondLater();
++#endif
+ }
+ 
+ void WebstorePrivateShouldShowEnterprisePromotionBannerFunction::

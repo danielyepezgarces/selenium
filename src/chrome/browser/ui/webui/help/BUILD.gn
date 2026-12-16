@@ -97,5 +97,9 @@ if (!is_android) {
         "//testing/gtest",
       ]
     }
+  } else {
+    source_set("unit_tests") {
+      testonly = true
+    }
   }
 }

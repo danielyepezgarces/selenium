@@ -1,6 +1,7 @@
 # Local configuration and operating-system metadata.
 .DS_Store
 API_KEYS.txt
+.last_siso_progress.json
 
 # Release packages. These cover the Linux, Windows, macOS, and Android
 # artifacts published on Thorium release pages.

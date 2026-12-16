@@ -19,7 +19,7 @@ from pathlib import Path
 OUT_DIR = Path(r"S:\src\chromium\src\out\thorium")
 PORT_FILE = OUT_DIR / ".siso_port"
 CACHE_FILE = Path(r"S:\thorium\.last_siso_progress.json")
-TASKS_DIR = Path(r"C:\Users\Daniel Yepez Garces\.gemini\antigravity-cli\brain\0b81f3a6-4813-418b-aec7-129f8916ed94\.system_generated\tasks")
+TASKS_DIR = Path(r"C:\Users\Daniel Yepez Garces\.gemini\antigravity\brain\e72e1902-ac5a-4dc0-b7da-c50402ced7b8\.system_generated\tasks")
 
 def get_current_version():
     for vfile in (

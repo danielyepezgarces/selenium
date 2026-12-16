@@ -12,12 +12,12 @@ export function getHtml(this: ChromeUrlsAppElement) {
 <h1>Selenium URLs</h1>
 <h2>List of Selenium chrome:// URLs</h2>
 <ul>
-  ${this.webuiUrlInfos_.map(info => html`
-    ${this.isChromeUrlsUrl_(info) ?
+  ${this.webuiUrlInfos_.map(item => html`
+    ${this.isChromeUrlsUrl_(item) ?
       html`<li><a href="#">chrome://chrome-urls</a></li>` :
-      html`${info.enabled ?
-        html`<li><a href="${info.url}">${info.url}</a></li>` :
-        html`<li>${info.url}</li>`
+      html`${item.enabled ?
+        html`<li><a href="${item.url}">${item.url}</a></li>` :
+        html`<li>${item.url}</li>`
       }`
     }`)}
     <li><a href="chrome://robot/">chrome://robot</a></li>
@@ -33,10 +33,10 @@ ${this.internalUrlInfos_.length ? html`
     ${this.getDebugPagesToggleButtonLabel_()}
   </cr-button>
   <ul>
-    ${this.internalUrlInfos_.map(info => html`
-      ${this.isInternalUiEnabled_(info) ?
-        html`<li><a href="${info.url}">${info.url}</a></li>` :
-        html`<li>${info.url}</li>`
+    ${this.internalUrlInfos_.map(item => html`
+      ${this.isInternalUiEnabled_(item) ?
+        html`<li><a href="${item.url}">${item.url}</a></li>` :
+        html`<li>${item.url}</li>`
       }`)}
   </ul>` : ''}
 ${this.commandUrls_.length ? html`
@@ -47,6 +47,6 @@ ${this.commandUrls_.length ? html`
     address bar if you need them.
   </p>
   <ul>
-    ${this.commandUrls_.map(url => html`<li>${url}</li>`)}
+    ${this.commandUrls_.map(item => html`<li>${item}</li>`)}
   </ul>` : ''}`;
 }

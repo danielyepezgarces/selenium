@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # Selenium Browser Auto-Updater (Chrome-Style Background Engine)
 # ==============================================================================
 param(
@@ -47,6 +47,7 @@ function Get-LocalSeleniumPath {
     $possiblePaths = @(
         "$env:LOCALAPPDATA\Selenium\Application\selenium.exe",
         "C:\Program Files\Selenium\Application\selenium.exe",
+        "S:\src\chromium\src\out\thorium\selenium.exe",
         "C:\src\chromium\src\out\thorium\selenium.exe"
     )
     foreach ($p in $possiblePaths) {

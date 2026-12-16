@@ -53,10 +53,11 @@ diff --git a/components/tabs/public/tab_context_menu_command.h b/components/tabs
 index c3eac2616b8b3..0ae8e8ff95394 100644
 --- a/components/tabs/public/tab_context_menu_command.h
 +++ b/components/tabs/public/tab_context_menu_command.h
-@@ -41,6 +41,7 @@ enum TabContextMenuCommand {
-   CommandAiModeShare,
+@@ -42,7 +42,8 @@ enum TabContextMenuCommand {
    CommandAiModeCreateNewThread,
+   CommandAiModeUnshare,
    CommandToggleFocusGroup,
+   CommandCopyLinks,
 +  CommandNewTabToLeft,
  };
  // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/histograms.xml:TabContextMenuCommand)

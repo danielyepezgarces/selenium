@@ -2,26 +2,6 @@ diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources
 index f703674d0fae8..070be3505f33d 100644
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -800,6 +800,9 @@ are declared in tools/grit/grit_args.gni.
-           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWTAB" desc="The name of the Open Link in New Tab command in the content area context menu">
-             Open link in new &amp;tab
-           </message>
-+          <message name="IDS_CONTENT_CONTEXT_OPENLINKSAMETAB" desc="The name of the Open Link in Current Tab command in the content area context menu">
-+            Open link in &amp;current tab
-+          </message>
-           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWWINDOW" desc="The name of the Open Link in New Window command in the content area context menu">
-             Open link in new &amp;window
-           </message>
-@@ -1116,6 +1119,9 @@ are declared in tools/grit/grit_args.gni.
-           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWTAB" desc="In Title Case: The name of the Open Link in New Tab command in the content area context menu">
-             Open Link in New &amp;Tab
-           </message>
-+          <message name="IDS_CONTENT_CONTEXT_OPENLINKSAMETAB" desc="In Title Case: The name of the Open Link in Current Tab command in the content area context menu">
-+            Open Link in &amp;Current Tab
-+          </message>
-           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWWINDOW" desc="In Title Case: The name of the Open Link in New Window command in the content area context menu">
-             Open Link in New &amp;Window
-           </message>
 @@ -6197,6 +6203,12 @@ Keep your key file in a safe place. You will need it to create new versions of y
          <message name="IDS_EXTENSIONS_MENU_TITLE" desc="Title of the Extensions Menu" formatter_data="android_java">
            Extensions
@@ -35,42 +15,6 @@ index f703674d0fae8..070be3505f33d 100644
          <message name="IDS_EXTENSIONS_MENU_CONTEXT_MENU_TOOLTIP" desc="Title of the context menu for individual extensions in the Extensions Menu" formatter_data="android_java">
            More options
          </message>
-@@ -14253,6 +14265,10 @@ Please help our engineers fix this problem. Tell us what happened right before y
-         </message>
-       </if>
- 
-+      <!-- Window close confirmation -->
-+      <message name="IDS_CONFIRM_CLOSE_WINDOW" desc="Question shown before closing a browser window when close confirmation is enabled.">
-+        Do you want to close this window?
-+      </message>
-       <if expr="is_win">
-         <message name="IDS_RESTORE_WINDOW_MENU_WIN" desc="The Windows browser window menu item text for restoring the window.">
-           &amp;Restore
-@@ -17770,6 +17786,24 @@ Please help our engineers fix this problem. Tell us what happened right before y
-     </message>
- 
-     <!-- ChromeLabs bubble -->
-+    <message name="IDS_CHROMELABS_THORIUM_2024_NAME" desc="Name of the Thorium 2024 UI experiment in Chrome Labs.">
-+      Enable Thorium 2024 UI
-+    </message>
-+    <message name="IDS_CHROMELABS_THORIUM_2024_DESCRIPTION" desc="Description of the Thorium 2024 UI experiment in Chrome Labs.">
-+      Enable an experimental UI that restores many parts of the interface from before Chrome Refresh 2023.
-+    </message>
-+    <message name="IDS_CHROMELABS_RESTORE_TAB_BUTTON_NAME" desc="Name of the Restore Tab Button experiment in Chrome Labs.">
-+      Restore Tab Button
-+    </message>
-+    <message name="IDS_CHROMELABS_RESTORE_TAB_BUTTON_DESCRIPTION" desc="Description of the Restore Tab Button experiment in Chrome Labs.">
-+      Enable a toolbar button to restore recently closed tabs.
-+    </message>
-+    <message name="IDS_CHROMELABS_MIDDLE_CLICK_AUTOSCROLL_NAME" desc="Name of the Middle Click Autoscroll experiment in Chrome Labs.">
-+      Middle Click Autoscroll
-+    </message>
-+    <message name="IDS_CHROMELABS_MIDDLE_CLICK_AUTOSCROLL_DESCRIPTION" desc="Description of the Middle Click Autoscroll experiment in Chrome Labs.">
-+      Enable autoscrolling when the middle mouse button is pressed.
-+    </message>
-     <message name="IDS_CHROMELABS_RELAUNCH_BUTTON_LABEL"
-              desc="Label on the button in the footer of the Chrome Labs bubble which will relaunch the browser.">
-       Relaunch
 diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
 index 6b9284a43a123..c2cbb70c3617d 100644
 --- a/chrome/browser/ui/ui_features.cc

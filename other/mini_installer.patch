@@ -1656,9 +1656,9 @@ index 5ddec8caa708c..795ce039c9393 100644
  
 +  const bool is_same_version_install =
 +      current_version.IsValid() && current_version == new_version;
-+  // System installs cannot rely on Google Update to elevate and complete an
-+  // in-use rename, and same-version installs replace the directory in place.
-+  if (installer_state.system_install() || is_same_version_install) {
++  // Same-version installs replace the version directory in place. Version
++  // upgrades stage `new_selenium.exe` without killing active sessions.
++  if (is_same_version_install) {
 +    CloseInstalledBrowser(target_path);
 +  }
 +

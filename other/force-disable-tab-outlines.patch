@@ -24,12 +24,12 @@ index b0f34c344e5eb..afc78246ec7f7 100644
      // Strokes are only supported for system themes.
      return false;
    }
-@@ -1407,7 +1410,8 @@ bool BrowserView::ShouldDrawTabStrokes() const {
+@@ -1220,7 +1223,8 @@ bool BrowserView::ShouldDrawTabStrokes() const {
        GetFrameView()->GetFrameColor(BrowserFrameActiveState::kActive);
    const float contrast_ratio =
        color_utils::GetContrastRatio(background_color, frame_color);
--  return contrast_ratio < kMinimumContrastRatioForOutlines;
-+  return contrast_ratio < kMinimumContrastRatioForOutlines ||
+-  return contrast_ratio < kMinimumActiveTabContrastRatio;
++  return contrast_ratio < kMinimumActiveTabContrastRatio ||
 +         !force_disable_tab_outlines;
  #endif  // !BUILDFLAG(IS_CHROMEOS)
  }
