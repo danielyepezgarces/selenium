@@ -208,3 +208,18 @@ index cfc19b7d9fbbd..df9513ffcef04 100644
  }
  
  void WebstorePrivateShouldShowEnterprisePromotionBannerFunction::
+diff --git a/third_party/blink/renderer/core/html/resources/html.css b/third_party/blink/renderer/core/html/resources/html.css
+index dc71427ccea2f..80380afd73d20 100644
+--- a/third_party/blink/renderer/core/html/resources/html.css
++++ b/third_party/blink/renderer/core/html/resources/html.css
+@@ -2865,3 +2865,10 @@ select optgroup optgroup {
+     display: none;
+   }
+ }
++
++/* Selenium: hide Google Search inline Chrome promo banners */
++div[jsname="TOFEz"]:has(#promo_label_id),
++div[jscontroller="iSmDd"]:has(#promo_label_id),
++basic-promo-image {
++  display: none !important;
++}
