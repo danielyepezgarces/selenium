@@ -64,7 +64,6 @@ index 94d977bdfcc44..e1f9eaac9a5f1 100644
  
    MaybeShowOSCryptAsyncAvailabilityInfoBar(browser);
  
- #if BUILDFLAG(IS_WIN)
 @@ -303,63 +268,6 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
    }
  #endif

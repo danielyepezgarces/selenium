@@ -1,11 +1,12 @@
 diff --git a/components/omnibox/browser/BUILD.gn b/components/omnibox/browser/BUILD.gn
-index d193e3c7c08bf..695ce85e8eb49 100644
+index 077c747a9058c..a7daa89444f39 100644
 --- a/components/omnibox/browser/BUILD.gn
 +++ b/components/omnibox/browser/BUILD.gn
-@@ -114,6 +114,22 @@ aggregate_vector_icons("omnibox_vector_icons") {
+@@ -115,6 +115,22 @@ aggregate_vector_icons("omnibox_vector_icons") {
+     "wb_sunny.icon",
      "wb_sunny_filled.icon",
    ]
- 
++
 +  if (is_thorium_build) {
 +    sources += [
 +      "bookmark_chrome_refresh_old_thorium.icon",
@@ -16,17 +17,16 @@ index d193e3c7c08bf..695ce85e8eb49 100644
 +      "star_active_chrome_refresh_old_thorium.icon",
 +      "star_chrome_refresh_old_thorium.icon",
 +      "find_in_page_thorium.icon",
++      "http_chrome_refresh_thorium.icon",
 +      "incognito_thorium.icon",
 +      "star_thorium.icon",
-+      "http_chrome_refresh_thorium.icon",
 +    ]
 +  }
-+
-   if (is_mac) {
-     sources += [
-       "ios_share.icon",
+ }
+ 
+ static_library("vector_icons") {
 diff --git a/components/vector_icons/BUILD.gn b/components/vector_icons/BUILD.gn
-index 74b4515d88203..7491db19fdb7b 100644
+index 18cdd6f6a416c..97bfd1d7b3e59 100644
 --- a/components/vector_icons/BUILD.gn
 +++ b/components/vector_icons/BUILD.gn
 @@ -1,4 +1,4 @@
