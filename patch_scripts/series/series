@@ -162,3 +162,13 @@ other/add-quick-extension-toggle-menu.patch
 other/merge-pinned-tabs.patch
 other/selenium-native-updater-relaunch.patch
 other/selenium-google-webstore-compat.patch
+
+# Helium patches
+other/helium-memory-saving-by-default.patch
+other/helium-infinite-tab-freezing.patch
+other/helium-add-low-power-framerate-flag.patch
+other/helium-remove-google-promotional-resources.patch
+other/helium-enable-fluent-scrollbar.patch
+other/helium-add-more-zoom-presets.patch
+other/helium-compact-debugger-warning.patch
+other/helium-generate-standard-qr-codes.patch
