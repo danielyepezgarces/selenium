@@ -174,3 +174,4 @@ other/helium-compact-debugger-warning.patch
 other/helium-generate-standard-qr-codes.patch
 other/helium-open-new-tabs-next-to-active-tab-option.patch
 other/helium-close-tabs-to-left.patch
+other/helium-mute-tab-context-menu.patch
