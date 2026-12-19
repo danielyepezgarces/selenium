@@ -1,8 +1,25 @@
+import argparse
 import os
 import re
 from pathlib import Path
 
-src_root = Path(r"S:\src\chromium\src") if Path(r"S:\src\chromium\src").exists() else Path(r"C:\src\chromium\src")
+def _resolve_src_root() -> Path:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--chromium-src", dest="chromium_src")
+    args, _ = parser.parse_known_args()
+    if args.chromium_src:
+        return Path(args.chromium_src).expanduser()
+    env_cr = os.environ.get("CR_DIR")
+    if env_cr:
+        return Path(env_cr).expanduser()
+    if os.name == "nt":
+        return Path(r"S:\src\chromium\src") if Path(r"S:\src\chromium\src").exists() else Path(r"C:\src\chromium\src")
+    for candidate in (Path("/content/build/chromium/src"), Path.home() / "chromium" / "src"):
+        if candidate.exists():
+            return candidate
+    return Path.home() / "chromium" / "src"
+
+src_root = _resolve_src_root()
 
 # 1. Target GRD and GRDP files
 grd_files = [
