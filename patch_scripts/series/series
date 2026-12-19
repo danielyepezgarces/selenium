@@ -172,3 +172,4 @@ other/helium-enable-fluent-scrollbar.patch
 other/helium-add-more-zoom-presets.patch
 other/helium-compact-debugger-warning.patch
 other/helium-generate-standard-qr-codes.patch
+other/helium-open-new-tabs-next-to-active-tab-option.patch
