@@ -88,14 +88,12 @@ index 1ebea9be9d761..fd2c4110b3940 100644
 +    // Keep suppress_context_menu_ set so the context menu hook ignores the
 +    // matching release event.
 +    shift_pressed_on_mouse_down_ = false;
-+    controller->GetDragHandler().EndDrag(EndDragReason::kCancel);
 +    return;
 +  }
 +
 +  if (event.IsOnlyRightMouseButton()) {
 +    shift_pressed_on_mouse_down_ = false;
 +    suppress_context_menu_ = false;
-+    controller->GetDragHandler().EndDrag(EndDragReason::kCancel);
 +    return;
 +  }
 +
