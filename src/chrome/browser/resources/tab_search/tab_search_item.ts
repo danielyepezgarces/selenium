@@ -14,7 +14,17 @@ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {normalizeURL, TabData, TabItemType} from './tab_data.js';
+import {TabData, TabItemType} from './tab_data.js';
+
+// normalizeURL was removed from tab_data.ts in M162; define it inline.
+function normalizeURL(url: string): string {
+  if (!url.startsWith('http://') && !url.startsWith('https://') &&
+      !url.startsWith('chrome://') && !url.startsWith('selenium://') &&
+      !url.startsWith('thorium://')) {
+    return 'https://' + url;
+  }
+  return url;
+}
 import {getTabGroupColorVar} from '/tab_group_shared/tab_group_color_helper.js';
 import type {Tab} from './tab_search.mojom-webui.js';
 import {getCss} from './tab_search_item.css.js';
@@ -89,7 +99,6 @@ export class TabSearchItemElement extends TabSearchItemBase {
         isDefaultFavicon: false,
         lastActiveElapsedText: '',
         lastActiveTimeTicks: {internalValue: BigInt(0)},
-        pinned: false,
         split: false,
         splitId: null,
         splitLayout: null,
