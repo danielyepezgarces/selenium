@@ -80,7 +80,7 @@ def thor_ver_source(thorium_root: Path, profile: str) -> Path:
         return thorium_root / "arm" / "thor_ver"
     if profile in SIMD_PROFILES:
         source_name, _ = SIMD_PROFILES[profile]
-        return thorium_root / "other" / source_name / "thor_ver"
+        return thorium_root / "patches" / "variants" / source_name / "thor_ver"
     return thorium_root / "infra" / "thor_ver"
 
 
@@ -301,7 +301,7 @@ def profile_copy_plan(
             copies=CopyPlan(
                 files=(
                     (
-                        thorium_root / "other" / "Mac" / "thorium_version.txt",
+                        thorium_root / "patches" / "variants" / "Mac" / "thorium_version.txt",
                         version_destination,
                     ),
                 )
@@ -314,7 +314,7 @@ def profile_copy_plan(
                 files=(
                     (thorium_root / "arm" / "thorium_version.txt", version_destination),
                     (
-                        thorium_root / "other" / "thor_ver_linux" / "wrapper-raspi",
+                        thorium_root / "patches" / "variants" / "thor_ver_linux" / "wrapper-raspi",
                         linux_wrapper_destination,
                     ),
                 ),
@@ -340,14 +340,14 @@ def profile_copy_plan(
         source_name, wrapper_name = SIMD_PROFILES[profile]
         files = [
             (
-                thorium_root / "other" / source_name / "thorium_version.txt",
+                thorium_root / "patches" / "variants" / source_name / "thorium_version.txt",
                 version_destination,
             )
         ]
         if sys.platform.startswith("linux"):
             files.append(
                 (
-                    thorium_root / "other" / "thor_ver_linux" / wrapper_name,
+                    thorium_root / "patches" / "variants" / "thor_ver_linux" / wrapper_name,
                     linux_wrapper_destination,
                 )
             )
@@ -361,7 +361,7 @@ def profile_copy_plan(
             copies=CopyPlan(
                 files=(
                     (
-                        thorium_root / "other" / "CrOS" / "thorium_version.txt",
+                        thorium_root / "patches" / "variants" / "CrOS" / "thorium_version.txt",
                         version_destination,
                     ),
                 )

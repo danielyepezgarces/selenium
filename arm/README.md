@@ -11,7 +11,7 @@ and applicable product settings.
   basis for `args.gn`. The patch series automatically selects the compatible
   V8 snapshot toolchain when this target is cross-built on Linux x64; no
   host-specific override belongs in the args file.
-- macOS ARM64 argument files are located in [`other/Mac`](../other/Mac).
+- macOS ARM64 argument files are located in [`patches/variants/Mac`](../patches/variants/Mac).
 
 ## Prepare the source tree
 

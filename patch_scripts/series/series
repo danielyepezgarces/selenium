@@ -1,177 +1,177 @@
 # Thorium patch series.
 #
 # Syntax:
-#   other/example.patch
-#   chromium/apply/root: other/example.patch
-#   [condition] chromium/apply/root: other/example.patch
+#   patches/<category>/example.patch
+#   chromium/apply/root: patches/<category>/example.patch
+#   [condition] chromium/apply/root: patches/<category>/example.patch
 #
 # Patch paths are relative to the Thorium repository root. Apply roots are
 # relative to the Chromium source tree.
 
 # 05 - Child repositories and generated third_party data.
-third_party/ffmpeg: other/add-hevc-ffmpeg-decoder-parser.patch
-third_party/ffmpeg: other/add-ac3-eac3-ffmpeg-decoders.patch
-third_party/ffmpeg: other/fix-ffmpeg-android-x86-disable-hevc-nasm.patch
-third_party/ffmpeg: other/ffmpeg-branding.patch
-third_party/widevine: other/widevine-cdm-support.patch
-third_party/search_engines_data/resources: other/thorium-search-engines-data.patch
-third_party/zstd/src: other/zstd-clang-cl-bmi2-detection.patch
-v8: other/v8-remove-local-sse2-override.patch
-v8: other/v8-linux-woa-snapshot-toolchain.patch
-[sse2] third_party/angle: other/SSE2/angle-lockfree.patch
+third_party/ffmpeg: patches/media-codecs/add-hevc-ffmpeg-decoder-parser.patch
+third_party/ffmpeg: patches/media-codecs/add-ac3-eac3-ffmpeg-decoders.patch
+third_party/ffmpeg: patches/media-codecs/fix-ffmpeg-android-x86-disable-hevc-nasm.patch
+third_party/ffmpeg: patches/media-codecs/ffmpeg-branding.patch
+third_party/widevine: patches/media-codecs/widevine-cdm-support.patch
+third_party/search_engines_data/resources: patches/misc/thorium-search-engines-data.patch
+third_party/zstd/src: patches/build-toolchain/zstd-clang-cl-bmi2-detection.patch
+v8: patches/build-toolchain/v8-remove-local-sse2-override.patch
+v8: patches/build-toolchain/v8-linux-woa-snapshot-toolchain.patch
+[sse2] third_party/angle: patches/variants/SSE2/angle-lockfree.patch
 
 # 10 - Media, codecs, and third_party-facing browser glue.
-other/enable-hevc-ffmpeg-decoding.patch
-other/enable-webrtc-h265-l1t2-l1t3-by-default.patch
-other/enable-mpeg2-ac3-eac3-decoding.patch
-other/thorium-media-switches.patch
-other/widevine-cdm-prebuilt-signatures.patch
+patches/media-codecs/enable-hevc-ffmpeg-decoding.patch
+patches/media-codecs/enable-webrtc-h265-l1t2-l1t3-by-default.patch
+patches/media-codecs/enable-mpeg2-ac3-eac3-decoding.patch
+patches/misc/thorium-media-switches.patch
+patches/media-codecs/widevine-cdm-prebuilt-signatures.patch
 
 # 20 - Product defaults, identity, resources, branding, and browser preferences.
-other/thorium-default-api-keys.patch
-other/disable-fetching-field-trials.patch
-other/thorium-blink-feature-defaults.patch
-other/allow-webaudio-autoplay.patch
-other/enable-saving-pages-from-all-schemes.patch
-other/content-gpu-vaapi-libva-config.patch
-other/thorium-content-shell-branding.patch
-other/thorium-common-branding-paths.patch
-[android] other/android-thorium-branding.patch
-other/thorium-startup-logging.patch
-other/thorium-app-metadata-branding.patch
-other/thorium-theme-resources.patch
-other/thorium-app-vector-icons.patch
-other/bookmark-default-prefs.patch
-other/bookmark-dialog-default-folder.patch
-other/increase-bookmark-open-prompt-threshold.patch
-other/thorium-browser-ui-default-prefs.patch
-# other/dom-distiller-reader-mode.patch # Deprecated/removed upstream in M160
+patches/misc/thorium-default-api-keys.patch
+patches/privacy-security/disable-fetching-field-trials.patch
+patches/misc/thorium-blink-feature-defaults.patch
+patches/media-codecs/allow-webaudio-autoplay.patch
+patches/misc/enable-saving-pages-from-all-schemes.patch
+patches/media-codecs/content-gpu-vaapi-libva-config.patch
+patches/branding/thorium-content-shell-branding.patch
+patches/branding/thorium-common-branding-paths.patch
+[android] patches/android/android-thorium-branding.patch
+patches/branding/thorium-startup-logging.patch
+patches/branding/thorium-app-metadata-branding.patch
+patches/branding/thorium-theme-resources.patch
+patches/branding/thorium-app-vector-icons.patch
+patches/ui-ux/bookmark-default-prefs.patch
+patches/ui-ux/bookmark-dialog-default-folder.patch
+patches/ui-ux/increase-bookmark-open-prompt-threshold.patch
+patches/ui-ux/thorium-browser-ui-default-prefs.patch
+# patches/ui-ux/dom-distiller-reader-mode.patch # Deprecated/removed upstream in M160
 
 # 30 - Build graph, toolchain, and platform build behavior.
-other/thorium-root-build-targets.patch
-other/thorium-chrome-build-targets.patch
-other/thorium-build-config-and-simd.patch
-other/enable-xnnpack-arm-fp16-vector.patch
-other/thorium-build-platform-tools.patch
-# other/llvm-optimized-toolchain-build.patch # Skipped: uses prebuilt toolchain and conflicts on 160.0.8182.1
+patches/build-toolchain/thorium-root-build-targets.patch
+patches/build-toolchain/thorium-chrome-build-targets.patch
+patches/build-toolchain/thorium-build-config-and-simd.patch
+patches/media-codecs/enable-xnnpack-arm-fp16-vector.patch
+patches/build-toolchain/thorium-build-platform-tools.patch
+# patches/build-toolchain/llvm-optimized-toolchain-build.patch # Skipped: uses prebuilt toolchain and conflicts on 160.0.8182.1
 
 # 40 - Linux/platform integration, UI debug tools, and shared resource branding.
-other/linux-disable-custom-titlebar-default.patch
-other/linux-obsolete-system-policy.patch
-other/linux-memory-details-branding.patch
-other/linux-shell-integration-branding.patch
-other/thorium-ui-debug-shell.patch
-other/thorium-webui-image-resources.patch
-other/thorium-browser-resource-branding.patch
+patches/linux/linux-disable-custom-titlebar-default.patch
+patches/linux/linux-obsolete-system-policy.patch
+patches/linux/linux-memory-details-branding.patch
+patches/linux/linux-shell-integration-branding.patch
+patches/ui-ux/thorium-ui-debug-shell.patch
+patches/branding/thorium-webui-image-resources.patch
+patches/branding/thorium-browser-resource-branding.patch
 
 # 50 - UI defaults, flags, WebUI, policy, FTP, and broad UI restoration.
-other/relax-bad-flags-warning.patch
-other/disable-startup-warning-infobars.patch
-other/disable-default-browser-prompt.patch
-other/thorium-flags-registration.patch
-other/thorium-flags-page-branding.patch
-other/thorium-version-page-branding.patch
-other/thorium-vector-icons.patch
-other/thorium-views-vector-icons.patch
-other/thorium-app-menu-icons.patch
-other/prevent-url-elisions-by-default.patch
-# other/disable-ai-entrypoints-by-default.patch
-other/enable-chrome-labs-by-default.patch
-other/enable-whats-new-by-default.patch
-other/fix-policy-templates.patch
-# other/fix-webui-config-lookup-url.patch
-# other/ftp-support-thorium.patch
-# other/GPC.patch
-other/add-flag-for-close-confirmation.patch
-other/thorium-debug-mode.patch
-other/thorium-first-run-welcome.patch
-other/disable-middle-click-paste-with-autoscroll.patch
-other/views-menu-delay.patch
-other/new-tab-to-left-context-menu.patch
-other/status-bubble-instant-expand.patch
-other/custom-tab-width.patch
-other/expand-chrome-color-choices.patch
-other/prominent-active-tab-titles.patch
-other/toolbar-avatar-button-visibility.patch
-other/thorium-chrome-labs-experiments.patch
-other/add-flag-for-system-linux-theme.patch
-other/downloads-page-enhancements.patch
+patches/ui-ux/relax-bad-flags-warning.patch
+patches/ui-ux/disable-startup-warning-infobars.patch
+patches/ui-ux/disable-default-browser-prompt.patch
+patches/ui-ux/thorium-flags-registration.patch
+patches/branding/thorium-flags-page-branding.patch
+patches/branding/thorium-version-page-branding.patch
+patches/branding/thorium-vector-icons.patch
+patches/branding/thorium-views-vector-icons.patch
+patches/branding/thorium-app-menu-icons.patch
+patches/ui-ux/prevent-url-elisions-by-default.patch
+# patches/misc/disable-ai-entrypoints-by-default.patch
+patches/ui-ux/enable-chrome-labs-by-default.patch
+patches/ui-ux/enable-whats-new-by-default.patch
+patches/build-toolchain/fix-policy-templates.patch
+# patches/ui-ux/fix-webui-config-lookup-url.patch
+# patches/privacy-security/ftp-support-thorium.patch
+# patches/privacy-security/GPC.patch
+patches/misc/add-flag-for-close-confirmation.patch
+patches/ui-ux/thorium-debug-mode.patch
+patches/branding/thorium-first-run-welcome.patch
+patches/ui-ux/disable-middle-click-paste-with-autoscroll.patch
+patches/ui-ux/views-menu-delay.patch
+patches/tabs/new-tab-to-left-context-menu.patch
+patches/ui-ux/status-bubble-instant-expand.patch
+patches/tabs/custom-tab-width.patch
+patches/ui-ux/expand-chrome-color-choices.patch
+patches/tabs/prominent-active-tab-titles.patch
+patches/ui-ux/toolbar-avatar-button-visibility.patch
+patches/ui-ux/thorium-chrome-labs-experiments.patch
+patches/branding/add-flag-for-system-linux-theme.patch
+patches/downloads/downloads-page-enhancements.patch
 
 # 60 - Installer, shell integration, and context-menu behavior.
-other/mini_installer.patch
-other/open_in_same_tab.patch
-other/windows-thorium-flags-conf.patch
+patches/windows/mini_installer.patch
+patches/tabs/open_in_same_tab.patch
+patches/windows/windows-thorium-flags-conf.patch
 
 # 70 - User-facing flags, defaults, download/security behavior, and ThoriumOS.
-other/add-flag-to-close-window-with-last-tab.patch
-other/add-flag-to-scroll-tabs.patch
-# other/enable-ctrl-tab-mru.patch # Already enabled upstream in M158
-other/add-flag-for-double-click-close-tab.patch
-other/add-flag-for-incognito-themes.patch
-other/add-flag-to-hide-extensions-menu.patch
-other/add-flag-to-hide-tab-close-buttons.patch
-other/add-flag-for-custom-ntp.patch
-other/force-disable-tab-outlines.patch
-other/quiet-notification-defaults.patch
-other/secure-doh-without-system-dns-config.patch
-other/keep-doh-enabled-on-managed-devices.patch
-other/add-flag-for-encrypted-client-hello.patch
-other/reduce-doh-request-headers.patch
-other/disable-alternate-error-pages-by-default.patch
-other/add-flag-to-clear-data-on-exit.patch
-other/enable-parallel-downloading-by-default.patch
-other/fix-parallel-download-duplicate-stream-crash.patch
-other/disable-background-mode-by-default.patch
-other/thorium-dino-game.patch
-other/allow-insecure-downloads.patch
-other/disable-download-quarantine.patch
-other/notify-shell-after-download-complete.patch
-other/disable-vulkan-gpu-log-warnings.patch
-other/thorium-sandbox-compat.patch
-[chromeos] other/thoriumos-ash-vector-icons.patch
-[chromeos] other/thoriumos-help-app-discovery.patch
-[chromeos] other/thoriumos-sample-system-web-app.patch
-[chromeos] other/thoriumos-disable-stats-reporting.patch
-other/add-flag-for-auto-dark-mode.patch
-[chromeos] other/disable-thorium-icons.patch
-other/always-enable-reload-menu.patch
+patches/tabs/add-flag-to-close-window-with-last-tab.patch
+patches/tabs/add-flag-to-scroll-tabs.patch
+# patches/tabs/enable-ctrl-tab-mru.patch # Already enabled upstream in M158
+patches/tabs/add-flag-for-double-click-close-tab.patch
+patches/branding/add-flag-for-incognito-themes.patch
+patches/extensions/add-flag-to-hide-extensions-menu.patch
+patches/tabs/add-flag-to-hide-tab-close-buttons.patch
+patches/misc/add-flag-for-custom-ntp.patch
+patches/tabs/force-disable-tab-outlines.patch
+patches/privacy-security/quiet-notification-defaults.patch
+patches/privacy-security/secure-doh-without-system-dns-config.patch
+patches/privacy-security/keep-doh-enabled-on-managed-devices.patch
+patches/privacy-security/add-flag-for-encrypted-client-hello.patch
+patches/privacy-security/reduce-doh-request-headers.patch
+patches/privacy-security/disable-alternate-error-pages-by-default.patch
+patches/privacy-security/add-flag-to-clear-data-on-exit.patch
+patches/downloads/enable-parallel-downloading-by-default.patch
+patches/downloads/fix-parallel-download-duplicate-stream-crash.patch
+patches/misc/disable-background-mode-by-default.patch
+patches/branding/thorium-dino-game.patch
+patches/privacy-security/allow-insecure-downloads.patch
+patches/privacy-security/disable-download-quarantine.patch
+patches/downloads/notify-shell-after-download-complete.patch
+patches/misc/disable-vulkan-gpu-log-warnings.patch
+patches/privacy-security/thorium-sandbox-compat.patch
+[chromeos] patches/chromeos/thoriumos-ash-vector-icons.patch
+[chromeos] patches/chromeos/thoriumos-help-app-discovery.patch
+[chromeos] patches/chromeos/thoriumos-sample-system-web-app.patch
+[chromeos] patches/chromeos/thoriumos-disable-stats-reporting.patch
+patches/ui-ux/add-flag-for-auto-dark-mode.patch
+[chromeos] patches/branding/disable-thorium-icons.patch
+patches/ui-ux/always-enable-reload-menu.patch
 
 # 80 - Extensions, privacy, install branding, and late platform overlays.
-other/allow_manifest_v2_extensions.patch
-other/increase-dnr-limits.patch
-other/show-hosted-apps-in-extensions.patch
-other/thorium_webui.patch
-other/keyboard_shortcuts.patch
-other/keep-expired-flags.patch
-other/disable-encryption.patch
-other/disable-feature-promos.patch
-other/thorium-install-static-branding.patch
-other/windows-chrome-proxy-branding.patch
-other/windows-profile-shortcut-icon-version.patch
-other/disable-aero.patch
-[android] other/android-disable-signin-without-account-manager.patch
-[android] other/android-extensions-support.patch
-[android] other/enable-extension-in-incognito.patch
-other/add-quick-extension-toggle-menu.patch
-[android] other/enable-android-devtools-frontend.patch
+patches/extensions/allow_manifest_v2_extensions.patch
+patches/extensions/increase-dnr-limits.patch
+patches/extensions/show-hosted-apps-in-extensions.patch
+patches/ui-ux/thorium_webui.patch
+patches/ui-ux/keyboard_shortcuts.patch
+patches/ui-ux/keep-expired-flags.patch
+patches/privacy-security/disable-encryption.patch
+patches/ui-ux/disable-feature-promos.patch
+patches/branding/thorium-install-static-branding.patch
+patches/windows/windows-chrome-proxy-branding.patch
+patches/windows/windows-profile-shortcut-icon-version.patch
+patches/windows/disable-aero.patch
+[android] patches/android/android-disable-signin-without-account-manager.patch
+[android] patches/android/android-extensions-support.patch
+[android] patches/extensions/enable-extension-in-incognito.patch
+patches/extensions/add-quick-extension-toggle-menu.patch
+[android] patches/android/enable-android-devtools-frontend.patch
 
 # 95 - Conditional / platform-specific overlays that are still active.
-[raspi] other/linux-widevine-cdm-locations.patch
-[raspi] other/raspi-netflix-chromeos-ua.patch
+[raspi] patches/media-codecs/linux-widevine-cdm-locations.patch
+[raspi] patches/android/raspi-netflix-chromeos-ua.patch
 
-other/merge-pinned-tabs.patch
-other/selenium-native-updater-relaunch.patch
-other/selenium-google-webstore-compat.patch
+patches/tabs/merge-pinned-tabs.patch
+patches/selenium/selenium-native-updater-relaunch.patch
+patches/selenium/selenium-google-webstore-compat.patch
 
 # Helium patches
-other/helium-memory-saving-by-default.patch
-other/helium-infinite-tab-freezing.patch
-other/helium-add-low-power-framerate-flag.patch
-other/helium-remove-google-promotional-resources.patch
-other/helium-enable-fluent-scrollbar.patch
-other/helium-add-more-zoom-presets.patch
-other/helium-compact-debugger-warning.patch
-other/helium-generate-standard-qr-codes.patch
-other/helium-open-new-tabs-next-to-active-tab-option.patch
-other/helium-close-tabs-to-left.patch
-other/helium-mute-tab-context-menu.patch
+patches/helium/helium-memory-saving-by-default.patch
+patches/helium/helium-infinite-tab-freezing.patch
+patches/helium/helium-add-low-power-framerate-flag.patch
+patches/helium/helium-remove-google-promotional-resources.patch
+patches/helium/helium-enable-fluent-scrollbar.patch
+patches/helium/helium-add-more-zoom-presets.patch
+patches/helium/helium-compact-debugger-warning.patch
+patches/helium/helium-generate-standard-qr-codes.patch
+patches/helium/helium-open-new-tabs-next-to-active-tab-option.patch
+patches/helium/helium-close-tabs-to-left.patch
+patches/helium/helium-mute-tab-context-menu.patch

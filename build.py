@@ -220,7 +220,7 @@ def read_gn_argument(
 def validate_checkout(chromium_src: Path, thorium_root: Path, out_dir: Path) -> None:
     if not chromium_src.is_dir() or not (chromium_src / "BUILD.gn").is_file():
         raise BuildError(f"not a Chromium src directory: {chromium_src}")
-    if not thorium_root.is_dir() or not (thorium_root / "other").is_dir():
+    if not thorium_root.is_dir() or not (thorium_root / "patches").is_dir():
         raise BuildError(f"not a Thorium checkout: {thorium_root}")
     if not out_dir.is_dir() or not (out_dir / "args.gn").is_file():
         raise BuildError(

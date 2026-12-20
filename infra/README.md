@@ -42,8 +42,8 @@ Maintained release GN configurations are organized by target:
 
 - [`args.gn`](../args.gn): Linux x64;
 - [`win_args.gn`](../win_args.gn): Windows x64;
-- [`other/Mac`](../other/Mac/): macOS x64 and ARM64;
-- [`other/CrOS/cros_args.gn`](../other/CrOS/cros_args.gn):
+- [`patches/variants/Mac`](../patches/variants/Mac/): macOS x64 and ARM64;
+- [`patches/variants/CrOS/cros_args.gn`](../patches/variants/CrOS/cros_args.gn):
   ThoriumOS/ChromiumOS;
 - [`arm/android`](../arm/android/): Android x86, x64, ARM32, and ARM64;
 - [`arm/raspi/raspi_args.gn`](../arm/raspi/raspi_args.gn): Raspberry Pi Linux

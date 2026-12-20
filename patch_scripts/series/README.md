@@ -1,9 +1,9 @@
 # Thorium Patch Series
 
 `patch_scripts/series/series` is the canonical ordered list for Thorium
-patches. Patch files currently remain under `other/*.patch`.
+patches. Patch files currently remain under `patches/**/*.patch`.
 
-Patch files intentionally remain in `other/` for now. The series layer records
+Patch files intentionally remain in `patches/` for now. The series layer records
 ordering, apply roots, and platform conditions. The root-level `setup.py`
 applies patches through this runner on every supported host platform.
 
@@ -28,9 +28,9 @@ itself should keep forward slashes.
 ## Syntax
 
 ```text
-other/example.patch
-chromium/apply/root: other/example.patch
-[condition] chromium/apply/root: other/example.patch
+patches/<category>/example.patch
+chromium/apply/root: patches/<category>/example.patch
+[condition] chromium/apply/root: patches/<category>/example.patch
 ```
 
 Patch paths are relative to the Thorium repository root. Apply roots are
@@ -42,7 +42,7 @@ For example, this applies the patch from inside Chromium's
 `third_party/ffmpeg` checkout:
 
 ```text
-third_party/ffmpeg: other/ffmpeg-branding.patch
+third_party/ffmpeg: patches/media-codecs/ffmpeg-branding.patch
 ```
 
 ## Check
@@ -152,7 +152,7 @@ set of conditional patches can be applied together, but it does not create an
 isolated audit for each build variant. It therefore cannot replace separate
 `--condition sse2` and `--condition raspi` runs when validating those variants.
 The runner rejects `--all-conditions --write` and also verifies that every
-`other/**/*.patch` file is listed in the series.
+`patches/**/*.patch` file is listed in the series.
 
 The temporary indexes are initialized from each apply root's `HEAD`. The
 Chromium worktree may have local changes, but the checked-out `HEAD` must be
@@ -224,6 +224,6 @@ repair. Mail-style patches with headers are reported but not rewritten.
 
 ## Policy
 
-External patches should be imported into `other/` before they become part of
+External patches should be imported into `patches/` before they become part of
 the normal rebase flow. Add a separate external series only if Thorium later
 needs to consume a live external patch stack during review.

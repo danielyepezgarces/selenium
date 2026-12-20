@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # Copyright (c) 2026 Alex313031 and gz83.
 """Check or apply the Thorium patch series."""
 
@@ -64,7 +64,7 @@ def parse_series(path: Path) -> list[SeriesEntry]:
 
         apply_root = "."
         patch_path = line
-        if ":" in line and not line.startswith("other/"):
+        if ":" in line and not line.startswith(("other/", "patches/")):
             apply_root, patch_path = (item.strip() for item in line.split(":", 1))
             if not apply_root or not patch_path:
                 raise ValueError(f"{path}:{line_no}: invalid apply root syntax")

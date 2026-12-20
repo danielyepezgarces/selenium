@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # Copyright (c) 2026 Alex313031 and gz83.
 """Refresh derived GRD rebase config from the current patch series.
 
@@ -174,7 +174,7 @@ def update_feature_ownership(
         patch_path = row.get("patch_path", "").strip()
         chromium_path = row.get("chromium_path", "").strip()
         message_id = row.get("message_id", "").strip()
-        if not patch_path.startswith("other/"):
+        if not patch_path.startswith(("other/", "patches/")):
             kept_rows.append(row)
             continue
         key = (patch_path, chromium_path, message_id)

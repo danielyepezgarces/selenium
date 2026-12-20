@@ -16,15 +16,15 @@ and the broader
 
 The root-level [`setup.py`](../setup.py) copies this directory into Chromium's
 `out/thorium` staging directory. The
-[`thorium-content-shell-branding.patch`](../other/thorium-content-shell-branding.patch)
+[`thorium-content-shell-branding.patch`](../patches/branding/thorium-content-shell-branding.patch)
 owns the Chromium GN target rename, product name, executable or app-bundle
 branding, platform icons, logging name, and Android package output name.
 
 Platform packaging is owned separately:
 
-- [`thorium-linux-installer-packaging.patch`](../other/thorium-linux-installer-packaging.patch)
+- [`thorium-linux-installer-packaging.patch`](../patches/misc/thorium-linux-installer-packaging.patch)
   installs the Linux executable, launcher, desktop entry, and icon;
-- [`mini_installer.patch`](../other/mini_installer.patch) includes the Windows
+- [`mini_installer.patch`](../patches/windows/mini_installer.patch) includes the Windows
   executable and icon in the installed version directory;
 - [`infra/portable`](../infra/portable/) provides Linux and Windows portable
   launchers;

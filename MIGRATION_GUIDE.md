@@ -25,7 +25,7 @@ To prevent patches from breaking whenever Google modifies upstream Chromium code
 ```mermaid
 graph TD
     A["Clean Upstream Chromium (M157, M158...)"] --> B["Layer 1: Overlays (C:/thorium/src/)"]
-    B --> C["Layer 2: Modular Patches (C:/thorium/other/)"]
+    B --> C["Layer 2: Modular Patches (C:/thorium/patches/)"]
     C --> D["Layer 3: Automated Branding & Translations"]
     D --> E["Selenium Ready to Build (selenium.exe / mini_installer)"]
 ```
@@ -40,7 +40,7 @@ Full files replacing upstream counterparts or providing new Selenium-specific co
   * `chrome/browser/ui/omnibox/omnibox_view.cc`: Prevents badge overflow on internal pages by constraining icons to 16x16 DIP.
   * `chrome/app/theme/chromium/win/chromium.ico`: Multi-resolution official icon (16x16 up to 256x256).
 
-### Layer 2: Modular Patches (`C:\thorium\other\*.patch`)
+### Layer 2: Modular Patches (`C:\thorium\patches\**\*.patch`)
 Surgical changes to native Chromium files applied via `setup.py` according to `patch_scripts/series/series`.
 * Kept **small and independent** (single concern per patch).
 * If a future Google update changes a method signature, only that specific patch is isolated without breaking the rest of the build.

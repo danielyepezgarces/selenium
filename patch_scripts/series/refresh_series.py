@@ -95,7 +95,8 @@ def listed_patch_paths(entries: list[apply_series.SeriesEntry]) -> set[str]:
 def other_patch_paths(thorium_root: Path) -> set[str]:
     return {
         path.relative_to(thorium_root).as_posix()
-        for path in (thorium_root / "other").rglob("*.patch")
+        for subdir in ("patches", "other")
+        for path in (thorium_root / subdir).rglob("*.patch")
     }
 
 
