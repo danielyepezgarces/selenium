@@ -35,7 +35,7 @@ FEATURE_NAMES = {
 }
 
 # Keep this table synchronized with build/config/compiler_opt.gni in
-# other/thorium-build-config-and-simd.patch. Tuning flags do not add runtime
+# patches/build-toolchain/thorium-build-config-and-simd.patch. Tuning flags do not add runtime
 # requirements and therefore do not belong here.
 PROFILE_REQUIREMENTS = {
     "none": (),
